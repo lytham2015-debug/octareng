@@ -27,7 +27,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
 
   const validateEmail = (emailStr: string) => {
     const clean = emailStr.trim().toLowerCase();
-    return /^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(clean);
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean);
   };
 
   const handleRegister = async (e: React.FormEvent) => {
@@ -45,7 +45,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
     }
 
     if (!cleanEmail || !validateEmail(cleanEmail)) {
-      return setErrorMsg('Vui lòng nhập đúng địa chỉ Gmail có dạng @gmail.com.');
+      return setErrorMsg('Vui lòng nhập đúng địa chỉ email.');
     }
 
     if (password.length < 6) {
@@ -69,7 +69,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
 
       if (!result.success || !result.user) {
         sounds.playWrong();
-        setErrorMsg(result.message || 'Gmail này đã được sử dụng. Vui lòng nhập Gmail mới hoàn toàn.');
+        setErrorMsg(result.message || 'Không thể đăng ký. Hãy kiểm tra thông tin và thử lại.');
         setIsSubmitting(false);
         return;
       }
@@ -80,7 +80,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
     } catch (err: any) {
       console.error('Registration error:', err);
       sounds.playWrong();
-      setErrorMsg('Gmail này đã được sử dụng. Vui lòng nhập Gmail mới hoàn toàn.');
+      setErrorMsg('Không thể đăng ký. Hãy kiểm tra thông tin và thử lại.');
       setIsSubmitting(false);
     }
   };
@@ -174,6 +174,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
             <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="email"
+              autoComplete="email"
               required
               disabled={isSubmitting}
               value={email}
@@ -192,6 +193,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
             <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="password"
+              autoComplete="new-password"
               required
               disabled={isSubmitting}
               value={password}
@@ -210,6 +212,7 @@ export const RegisterScreen: React.FC<RegisterScreenProps> = ({
             <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="password"
+              autoComplete="new-password"
               required
               disabled={isSubmitting}
               value={confirmPassword}

@@ -1,9 +1,9 @@
 import { LeaderboardUser } from '../types';
-import { GoogleSheetsService } from './GoogleSheetsService';
+import { fetchFirebaseLeaderboard } from './FirebaseService';
 
 export class LeaderboardService {
   public static async fetchLeaderboard(): Promise<LeaderboardUser[]> {
-    return await GoogleSheetsService.fetchLeaderboardFromSheet();
+    return await fetchFirebaseLeaderboard();
   }
 
   public static getLeaderboard(): LeaderboardUser[] {

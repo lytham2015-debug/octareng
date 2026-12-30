@@ -7,7 +7,8 @@ import { createServer as createViteServer } from "vite";
 import { analyzeSpeechDiff } from "./src/utils/phoneticGuide";
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || (process.env.NODE_ENV === "production" ? 8080 : 3101));
+const HOST = process.env.PORT || process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1";
 
 app.use(express.json({ limit: "5mb" }));
 
@@ -1491,25 +1492,9 @@ Hãy trả về định dạng JSON thuần túy theo cấu trúc:
   }
 });
 
-// Google Apps Script Proxy Endpoint to eliminate browser CORS barriers
-app.post("/api/sheets/proxy", async (req, res) => {
-  try {
-    const { gasUrl, payload } = req.body;
-    if (!gasUrl) {
-      return res.status(400).json({ success: false, message: "Thiếu Google Apps Script Web App URL" });
-    }
-
-    const gasResponse = await fetch(gasUrl, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload)
-    });
-
-    const data = await gasResponse.json();
-    return res.json(data);
-  } catch (error: any) {
-    return res.status(500).json({ success: false, error: error?.message || "Lỗi proxy Google Sheets" });
-  }
+// Legacy production Sheets proxy intentionally disabled in the test build.
+app.post("/api/sheets/proxy", (_req, res) => {
+  res.status(403).json({ success: false, message: "Google Sheets disabled in Firebase test build." });
 });
 
 async function startServer() {
@@ -1552,7 +1537,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  app.listen(PORT, HOST, () => {
     console.log(`OctarEng Server running on http://localhost:${PORT}`);
   });
 }

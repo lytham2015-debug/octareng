@@ -162,7 +162,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         <div className="z-10">
           <h2 className="text-xl sm:text-2xl font-black">Cấu Hình Cài Đặt & Hệ Thống</h2>
           <p className="text-xs sm:text-sm text-indigo-100 font-medium mt-1">
-            Cài đặt nhắc học hằng ngày và kết nối Google Sheets lưu trữ dữ liệu
+            Cài đặt nhắc học hằng ngày và lưu trữ dữ liệu Firebase
           </p>
         </div>
         <div className="absolute -right-8 -bottom-8 w-44 h-44 bg-white/10 rounded-full blur-xl pointer-events-none" />
@@ -339,98 +339,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       </div>
 
-      {/* Main Google Sheets Settings Card */}
-      <div className="bg-white rounded-3xl p-6 shadow-lg border-2 border-slate-200 space-y-5">
-        
-        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
-          <div className="p-2.5 bg-emerald-100 text-emerald-700 rounded-xl">
-            <FileSpreadsheet className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="font-extrabold text-slate-900 text-base">Google Sheets Web App URL</h3>
-            <p className="text-xs text-slate-500 font-medium">Kết nối với Google Apps Script Web App để đồng bộ dữ liệu học tập</p>
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-              Web App URL (kết thúc bằng /exec)
-            </label>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="url"
-                value={gasUrl}
-                onChange={(e) => setGasUrl(e.target.value)}
-                placeholder="https://script.google.com/macros/s/.../exec"
-                className="flex-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
-              />
-              <button
-                type="button"
-                onClick={handleSave}
-                className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-extrabold text-xs rounded-2xl shadow-md transition-all cursor-pointer shrink-0"
-              >
-                Lưu URL
-              </button>
-            </div>
-          </div>
-
-          {/* Test connection & Actions */}
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={handleTestConnection}
-              disabled={testing}
-              className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-bold text-xs rounded-xl transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-4 h-4 ${testing ? 'animate-spin' : ''}`} />
-              <span>{testing ? 'Đang kiểm tra kết nối...' : 'Kiểm tra kết nối'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCopyCode}
-              className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-bold text-xs rounded-xl transition-all flex items-center gap-2 cursor-pointer"
-            >
-              {copiedScript ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-              <span>{copiedScript ? 'Đã sao chép mã GAS!' : 'Sao chép mã Google Apps Script'}</span>
-            </button>
-          </div>
-
-          {/* Connection Status feedback */}
-          {connectionStatus && (
-            <div className={`p-4 rounded-2xl text-xs font-bold flex items-center gap-2.5 animate-fade-in ${
-              connectionStatus.includes('thành công') || connectionStatus.includes('Ready') 
-                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
-                : 'bg-rose-50 text-rose-800 border border-rose-200'
-            }`}>
-              {connectionStatus.includes('thành công') || connectionStatus.includes('Ready') ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              ) : (
-                <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              )}
-              <span>{connectionStatus}</span>
-            </div>
-          )}
-
-          {/* Quick Guide */}
-          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 text-xs space-y-2 text-slate-600">
-            <span className="font-extrabold text-slate-800 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-indigo-600" />
-              Hướng dẫn triển khai Google Apps Script:
-            </span>
-            <ol className="list-decimal list-inside space-y-1 text-slate-600 text-[11px] leading-relaxed pl-1">
-              <li>Mở Google Sheets mới &gt; Chọn <strong>Tiện ích mở rộng (Extensions)</strong> &gt; <strong>Apps Script</strong>.</li>
-              <li>Dán mã đã sao chép từ nút ở trên vào trình soạn thảo.</li>
-              <li>Bấm <strong>Triển khai (Deploy)</strong> &gt; <strong>Tùy chọn triển khai mới (New deployment)</strong>.</li>
-              <li>Chọn loại <strong>Ứng dụng web (Web App)</strong> &gt; Ai có quyền truy cập: <strong>Bất kỳ ai (Anyone)</strong>.</li>
-              <li>Sao chép <strong>URL ứng dụng web</strong> và dán vào ô nhập ở trên.</li>
-            </ol>
-          </div>
-        </div>
-
+      <div className="bg-white rounded-3xl p-6 shadow-lg border-2 border-slate-200">
+        <h3 className="font-extrabold text-slate-900">Lưu trữ dữ liệu Firebase</h3>
+        <p className="text-xs text-slate-500 mt-2">Tiến độ được lưu theo tài khoản Firebase. Google Sheets cũ đã được tắt để bảo vệ dữ liệu web thật.</p>
       </div>
-
     </div>
   );
 };
