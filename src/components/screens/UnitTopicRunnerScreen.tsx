@@ -1,3 +1,4 @@
+import { getGS8Scope, OFFICIAL_TEXTBOOK_URL } from '../../data/globalSuccess8Scope';
 import React, { useState, useRef, useEffect } from 'react';
 import { UnitTopicComprehensive, UserProfile, UnitTopicProgress } from '../../types';
 import { UserService } from '../../services/UserService';
@@ -58,6 +59,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
     UserService.getUnitTopicProgress(unit.id)
   );
 
+  const curriculum = getGS8Scope(unit.id);
   // Dynamic Unit Data state: generates fresh questions capped at max 10 questions per section
   const [activeUnit, setActiveUnit] = useState<UnitTopicComprehensive>(() => {
     const raw = generateDynamicUnitData(unit, user?.id);
@@ -990,7 +992,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                     </div>
                     <div className="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full text-xs font-black">
                       <Shuffle className="w-3 h-3 text-emerald-600" />
-                      <span>Đề thi tự động làm mới mỗi lần học</span>
+                      <span>Ôn tập theo chủ điểm Global Success 8</span>
                     </div>
                   </div>
                   <h3 className="text-xl font-black text-slate-900">
@@ -1006,7 +1008,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                       title="Làm mới hoàn toàn tất cả câu hỏi trong Unit"
                     >
                       <RefreshCw className="w-3.5 h-3.5 text-pink-600" />
-                      <span>🔄 Tạo mới toàn bộ câu hỏi (Ngẫu nhiên SGK 8)</span>
+                      <span>🔄 Trộn lại bài luyện tập</span>
                     </button>
                   </div>
                 </div>
@@ -1021,6 +1023,20 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   </div>
                 </div>
               </div>
+
+              {curriculum && (
+                <div className="bg-white border-2 border-pink-100 rounded-2xl p-4 space-y-2 text-sm text-slate-700">
+                  <h4 className="font-black text-pink-700">Trọng tâm Global Success 8</h4>
+                  <p><strong>Ngữ pháp:</strong> {curriculum.focus}</p>
+                  <p><strong>Phát âm:</strong> {curriculum.pronunciation} ({curriculum.pronunciationExamples})</p>
+                  <p><strong>Luyện nói:</strong> {curriculum.speaking}</p>
+                  <p><strong>Đọc:</strong> {curriculum.reading}</p>
+                  <p><strong>Nghe:</strong> {curriculum.listening}</p>
+                  <p className="text-xs text-slate-500">Học liệu luyện tập tự biên soạn, bám chủ điểm SGK; không phải bản sao sách giáo khoa.</p>
+                  <a href={OFFICIAL_TEXTBOOK_URL} target="_blank" rel="noopener noreferrer" className="inline-block text-pink-700 underline font-bold">Xem SGK chính thức của NXB Giáo dục Việt Nam</a>
+                </div>
+              )}
+
 
               {/* 6 Sections Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1086,7 +1102,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                     title="Đổi bộ 10 từ vựng và 10 câu hỏi trắc nghiệm ngẫu nhiên mới"
                   >
                     <RefreshCw className="w-3.5 h-3.5 text-pink-600" />
-                    <span>🔄 Đổi 10 câu hỏi & từ mới</span>
+                    <span>🔄 Trộn 10 câu hỏi & từ</span>
                   </button>
                   <button
                     onClick={() => {
@@ -1112,7 +1128,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   <div className="bg-gradient-to-r from-pink-50 to-rose-50 rounded-3xl p-6 border-2 border-pink-200 text-center relative">
                     <div className="max-w-lg mx-auto space-y-3">
                       <span className="text-[11px] font-black uppercase text-pink-600 bg-white px-3 py-1 rounded-full border border-pink-200">
-                        Từ {vocabIndex + 1} / {words.length} • {currentWord.partOfSpeech}
+                        Từ {vocabIndex + 1} / {words.length} {currentWord.partOfSpeech ? "• " + currentWord.partOfSpeech : ""}
                       </span>
                       <div className="flex items-center justify-center gap-3">
                         <h2 className="text-3xl sm:text-4xl font-black text-slate-900">
@@ -1128,10 +1144,10 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                       <p className="text-sm font-bold text-slate-500">{currentWord.phonetic}</p>
                       <div className="bg-white rounded-2xl p-4 border border-pink-100 shadow-xs space-y-2">
                         <p className="text-base font-black text-pink-700">{currentWord.meaning}</p>
-                        <div className="text-xs sm:text-sm text-slate-600 font-semibold space-y-1 text-left border-t border-slate-100 pt-2">
-                          <p>✨ <strong>EN:</strong> {currentWord.exampleEn}</p>
-                          <p className="text-slate-500">🇻🇳 <strong>VI:</strong> {currentWord.exampleVi}</p>
-                        </div>
+                        {currentWord.exampleEn && <div className="text-xs sm:text-sm text-slate-600 font-semibold space-y-1 text-left border-t border-slate-100 pt-2">
+                          {currentWord.exampleEn && <p>✨ <strong>EN:</strong> {currentWord.exampleEn}</p>}
+                          {currentWord.exampleVi && <p className="text-slate-500">🇻🇳 <strong>VI:</strong> {currentWord.exampleVi}</p>}
+                        </div>}
                       </div>
                     </div>
 
@@ -1241,7 +1257,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                         className="px-3.5 py-2 bg-white hover:bg-pink-50 text-pink-700 border border-pink-300 rounded-xl text-xs font-black flex items-center gap-1 shadow-2xs cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-pink-600" />
-                        <span>Làm lại (10 câu mới)</span>
+                        <span>Làm lại</span>
                       </button>
                       <button
                         onClick={() => {
@@ -1276,7 +1292,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   title="Đổi bộ 10 câu hỏi ngữ pháp ngẫu nhiên mới"
                 >
                   <RefreshCw className="w-3.5 h-3.5 text-purple-600" />
-                  <span>🔄 Đổi 10 câu hỏi mới</span>
+                  <span>🔄 Trộn 10 câu hỏi</span>
                 </button>
               </div>
 
@@ -1491,7 +1507,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                         className="px-3.5 py-2 bg-white hover:bg-purple-50 text-purple-700 border border-purple-300 rounded-xl text-xs font-black flex items-center gap-1 shadow-2xs cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-purple-600" />
-                        <span>Làm lại (10 câu mới)</span>
+                        <span>Làm lại</span>
                       </button>
                       <button
                         onClick={() => {
@@ -1524,10 +1540,10 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   <button
                     onClick={handleRegenerateReading}
                     className="px-3 py-1.5 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-                    title="Đổi bài đọc và bộ 10 câu hỏi đọc hiểu mới"
+                    title="Làm lại bài đọc và trộn đáp án"
                   >
                     <RefreshCw className="w-3.5 h-3.5 text-blue-600" />
-                    <span>🔄 Đổi bài đọc & 10 câu mới</span>
+                    <span>🔄 Làm lại bài đọc</span>
                   </button>
                   <button
                     onClick={() => speakText(activeUnit.readingSection.passageEn)}
@@ -1566,7 +1582,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                     <span>📝</span> Câu hỏi đọc hiểu (100 điểm)
                   </h4>
                   <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-                    🎲 Bộ câu hỏi ngẫu nhiên ({activeUnit.readingSection.questions.length} câu)
+                    🎲 Câu hỏi luyện tập ({activeUnit.readingSection.questions.length} câu)
                   </span>
                 </div>
 
@@ -1638,7 +1654,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                         className="px-3.5 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-xl text-xs font-black flex items-center gap-1 shadow-2xs cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Làm lại (10 câu mới)</span>
+                        <span>Làm lại</span>
                       </button>
                       <button
                         onClick={() => {
@@ -1673,10 +1689,10 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   <button
                     onClick={handleRegenerateListening}
                     className="px-3 py-2 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-                    title="Đổi đoạn hội thoại và bộ 10 câu hỏi nghe mới"
+                    title="Nghe lại và trộn đáp án"
                   >
                     <RefreshCw className="w-3.5 h-3.5 text-rose-600" />
-                    <span>🔄 Đổi bài nghe & 10 câu mới</span>
+                    <span>🔄 Nghe lại & làm bài</span>
                   </button>
 
                   {!isPlayingAllDialogue ? (
@@ -1796,7 +1812,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                     <span>📝</span> Câu hỏi trắc nghiệm A/B/C/D sau bài nghe (100 điểm)
                   </h4>
                   <span className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-                    🎲 Bộ câu hỏi ngẫu nhiên ({(activeUnit.listeningSection?.questions || []).length} câu)
+                    🎲 Câu hỏi luyện tập ({(activeUnit.listeningSection?.questions || []).length} câu)
                   </span>
                 </div>
 
@@ -1903,7 +1919,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                         className="px-3.5 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 rounded-xl text-xs font-black flex items-center gap-1 shadow-2xs cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-rose-600" />
-                        <span>Làm lại (10 câu mới)</span>
+                        <span>Làm lại</span>
                       </button>
                       <button
                         onClick={() => {
@@ -1939,7 +1955,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   title="Đổi bộ 10 câu hỏi hoàn thành câu ngẫu nhiên mới"
                 >
                   <RefreshCw className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>🔄 Đổi 10 câu hỏi mới</span>
+                  <span>🔄 Trộn 10 câu hỏi</span>
                 </button>
               </div>
 
@@ -2125,7 +2141,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                         className="px-3.5 py-2 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 rounded-xl text-xs font-black flex items-center gap-1 shadow-2xs cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Làm lại (10 câu mới)</span>
+                        <span>Làm lại</span>
                       </button>
                       <button
                         onClick={() => {
@@ -2154,12 +2170,12 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   </h3>
                   <p className="text-xs text-slate-500 font-bold">AI Teacher chấm điểm trực tiếp, nhận xét ngữ pháp và góp ý bài viết (100 điểm)</p>
                 </div>
-                <button
+                {activeUnit.writingSection.sampleEssay && <button
                   onClick={() => setShowSampleEssay(!showSampleEssay)}
                   className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl text-xs font-black transition-all cursor-pointer"
                 >
                   {showSampleEssay ? 'Ẩn bài mẫu ✨' : 'Xem bài mẫu ✨'}
-                </button>
+                </button>}
               </div>
 
               {/* Prompt Card */}
@@ -2170,6 +2186,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   <p className="text-xs text-slate-600 font-semibold">{activeUnit.writingSection.promptVi}</p>
                 </div>
 
+                <p className="text-sm text-amber-900"><strong>Hướng dẫn:</strong> {activeUnit.writingSection.guide}</p>
                 {/* Suggestions Pills */}
                 <div className="border-t border-amber-200/80 pt-3 space-y-2">
                   <p className="text-xs font-bold text-amber-900">💡 Từ vựng & Cấu trúc gợi ý:</p>
@@ -2183,7 +2200,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                 </div>
 
                 {/* Sample Essay */}
-                {showSampleEssay && (
+                {showSampleEssay && activeUnit.writingSection.sampleEssay && (
                   <div className="bg-white rounded-2xl p-4 border border-amber-200 text-xs sm:text-sm text-slate-700 font-semibold leading-relaxed space-y-1">
                     <p className="font-black text-amber-800">📖 Bài viết mẫu tham khảo:</p>
                     <p>{activeUnit.writingSection.sampleEssay}</p>

@@ -1,3 +1,6 @@
+import { getGS8Skills } from '../data/globalSuccess8Skills';
+import { scopePractice, alignGS8Unit } from '../data/globalSuccess8Practice';
+import { CURRICULUM_VERSION } from '../data/globalSuccess8Scope';
 import { Question, UnitTopicComprehensive, ListeningDialogueLine, VocabWord } from '../types';
 import { getSentenceBuildingPoolForUnit } from './sentenceBuildingBank';
 import { getGrammarPoolForUnit } from './grammarQuestionBank';
@@ -5744,6 +5747,28 @@ export function generateDynamicUnitData(
   userId?: string
 ): UnitTopicComprehensive {
   const unitId = baseUnit.id || baseUnit.number;
+  const core = scopePractice(unitId);
+  if (core) baseUnit = alignGS8Unit(baseUnit);
+
+  if (core) {
+    const vocab = generateSectionQuestions(unitId, 'vocabulary', userId);
+    const grammar = generateSectionQuestions(unitId, 'grammar', userId);
+    const reading = generateSectionQuestions(unitId, 'reading', userId);
+    const listening = generateSectionQuestions(unitId, 'listening', userId);
+    const sentence = generateSectionQuestions(unitId, 'sentence', userId);
+    const game = generateSectionQuestions(unitId, 'game', userId);
+    const passage = reading.readingPassage;
+    const dialogue = listening.listeningDialogue;
+    return {
+      ...baseUnit,
+      vocabularySection: { ...baseUnit.vocabularySection, words: vocab.words || core.words, practiceQuestions: vocab.questions },
+      grammarSection: { ...baseUnit.grammarSection, practiceQuestions: grammar.questions },
+      readingSection: passage ? { ...passage, questions: reading.questions } : baseUnit.readingSection,
+      listeningSection: dialogue ? { ...dialogue, questions: listening.questions } : baseUnit.listeningSection,
+      sentenceSection: { ...baseUnit.sentenceSection, questions: sentence.questions },
+      gameSection: { ...baseUnit.gameSection, gameQuestions: game.questions }
+    };
+  }
 
   // UNIT 1: Generate dynamic, non-repeating curriculum questions with history tracking
   if (baseUnit.id === 1 || baseUnit.number === 1) {
@@ -6392,6 +6417,26 @@ export function generateSectionQuestions(
   readingPassage?: ReadingPassageOption;
   listeningDialogue?: ListeningDialogueOption;
 } {
+  const core = scopePractice(unitId);
+  if (core) {
+    const key = CURRICULUM_VERSION + '-u' + unitId + '-' + sectionType;
+    const skills = getGS8Skills(unitId);
+    if (skills && sectionType === 'reading') {
+      return { readingPassage: skills.reading, questions: skills.reading.questions.map(shuffleQuestionOptions) };
+    }
+    if (skills && sectionType === 'listening') {
+      return { listeningDialogue: skills.listening, questions: skills.listening.questions.map(shuffleQuestionOptions) };
+    }
+
+    if (sectionType === 'vocabulary') {
+      const words = sampleUniqueWords(core.words, 10, userId, unitId);
+      const ids = new Set(words.map(w => w.id.replace(/-w(\d+)$/, '-v$1')));
+      return { words, questions: sampleUniqueQuestions(core.vocabulary.filter(q => ids.has(q.id)), 10, userId, key) };
+    }
+    if (sectionType === 'grammar' || sectionType === 'sentence' || sectionType === 'game') {
+      return { questions: sampleUniqueQuestions(core[sectionType], 10, userId, key) };
+    }
+  }
   if (sectionType === 'sentence') {
     return {
       questions: getDynamicSentenceQuestions(unitId, undefined, userId)

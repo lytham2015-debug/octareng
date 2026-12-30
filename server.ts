@@ -1,3 +1,4 @@
+import { GS8_SCOPE } from './src/data/globalSuccess8Scope';
 import express from "express";
 import path from "path";
 import fs from "fs";
@@ -1003,92 +1004,13 @@ const UNIT_WRITING_SPECS: Record<number, {
   grammarFocus: string;
   expectedContent: string;
   keywords: string[];
-}> = {
-  1: {
-    title: "Leisure Activities (Hoạt động giải trí)",
-    topic: "Sở thích và hoạt động giải trí trong thời gian rảnh",
-    grammarFocus: "Động từ chỉ sở thích + V-ing (like, love, enjoy, fancy, prefer, adore + V-ing; hate, detest + V-ing). Thì Hiện tại đơn.",
-    expectedContent: "Nêu tên hoạt động giải trí, làm cùng ai, khi nào, cảm xúc và lợi ích thư giãn/sáng tạo.",
-    keywords: ["leisure time", "free time", "hobby", "fancy", "enjoy", "like", "playing", "crafts", "origami", "relieve stress", "relax"]
-  },
-  2: {
-    title: "Life in the Countryside (Cuộc sống ở Nông thôn)",
-    topic: "Cuộc sống ở nông thôn hoặc chuyến thăm làng quê",
-    grammarFocus: "Cấp so sánh của tính từ và trạng từ (more peacefully, faster, more hospitable, greener than).",
-    expectedContent: "Miêu tả không khí trong lành, cánh đồng lúa, sự mến khách của người dân làng quê và cảm xúc yên bình.",
-    keywords: ["countryside", "village", "paddy field", "peaceful", "fresh air", "hospitable villagers", "harvest", "scenery", "calm"]
-  },
-  3: {
-    title: "Teenagers (Tuổi Thiếu niên)",
-    topic: "Câu lạc bộ học đường hoặc cách giải tỏa căng thẳng sau giờ học",
-    grammarFocus: "Câu ghép và câu phức với các liên từ nối (and, but, or, so, because, although, however, therefore).",
-    expectedContent: "Chia sẻ về câu lạc bộ tham gia hoặc các cách giảm stress học đường, tăng cường sự tự tin và tình bạn.",
-    keywords: ["school club", "peer pressure", "stress", "relax", "homework", "teamwork", "confidence", "friends", "balance"]
-  },
-  4: {
-    title: "Ethnic Groups of Viet Nam (Các Dân tộc Việt Nam)",
-    topic: "Một dân tộc thiểu số ở Việt Nam hoặc lễ hội truyền thống",
-    grammarFocus: "Câu hỏi Yes/No, câu hỏi Wh- và mạo từ (a, an, the), tính từ miêu tả đặc trưng văn hóa.",
-    expectedContent: "Giới thiệu tên dân tộc (Hmong, Tay, Thai...), nơi sinh sống, trang phục thổ cẩm rực rỡ, nhà sàn hoặc lễ hội đặc sắc.",
-    keywords: ["ethnic minority", "stilt house", "costume", "festival", "terraced field", "weaving", "heritage", "rich culture"]
-  },
-  5: {
-    title: "Our Customs and Traditions (Phong tục và Truyền thống)",
-    topic: "Phong tục ngày Tết hoặc truyền thống gia đình",
-    grammarFocus: "Động từ khiếm khuyết chỉ bổn phận & lời khuyên (should, shouldn't, must, have to, follow the tradition of).",
-    expectedContent: "Mô tả phong tục gia đình dịp Tết (gói bánh chưng, chúc Tết, lì xì, sum vầy) và ý nghĩa giữ gìn văn hóa.",
-    keywords: ["tradition", "custom", "Tet holiday", "banh chung", "family reunion", "lucky money", "ancestors", "respect elders"]
-  },
-  6: {
-    title: "Lifestyles (Lối sống)",
-    topic: "Lối sống hàng ngày và cách xây dựng thói quen lành mạnh",
-    grammarFocus: "Câu điều kiện loại 1 (If + Present Simple, S + will/can + V-inf).",
-    expectedContent: "Nêu thói quen ăn uống lành mạnh, tập thể dục, hạn chế thời gian dùng thiết bị điện tử để nâng cao sức khỏe.",
-    keywords: ["lifestyle", "healthy habit", "exercise", "balanced diet", "screen time", "well-being", "energy", "fitness"]
-  },
-  7: {
-    title: "Environmental Protection (Bảo vệ Môi trường)",
-    topic: "Hành động của học sinh để bảo vệ môi trường",
-    grammarFocus: "Mệnh đề trạng ngữ chỉ nguyên nhân (because, since, as) và kết quả (so).",
-    expectedContent: "Đề xuất các hành động cụ thể: giảm đồ nhựa dùng 1 lần, tiết kiệm điện nước, trồng cây xanh, tái chế rác.",
-    keywords: ["protect environment", "plant trees", "recycle plastic", "save electricity", "cloth bags", "green planet", "waste"]
-  },
-  8: {
-    title: "Shopping (Mua sắm)",
-    topic: "Thói quen mua sắm thông minh và mẹo tiêu dùng thông thái",
-    grammarFocus: "Thì Hiện tại đơn diễn tả lịch trình/thời khóa biểu tương lai (opens at, starts at, ends on).",
-    expectedContent: "Chia sẻ cách lập danh sách đồ cần mua, so sánh giá, săn mã giảm giá và quản lý chi tiêu hợp lý.",
-    keywords: ["shopping", "discount", "budget", "price tag", "smart consumer", "compare prices", "bargain", "receipt"]
-  },
-  9: {
-    title: "Natural Disasters (Thiên tai)",
-    topic: "Chuẩn bị phòng chống thiên tai (bão lũ, động đất)",
-    grammarFocus: "Thì Quá khứ tiếp diễn (was/were + V-ing) và kết hợp Quá khứ đơn với When/While.",
-    expectedContent: "Nêu các bước chuẩn bị khẩn cấp: chuẩn bị túi cứu hộ (nước, đèn pin, thuốc), chằng chống nhà cửa, theo dõi cảnh báo cứu hộ.",
-    keywords: ["natural disaster", "storm", "flood", "emergency kit", "evacuate", "reinforce house", "safety", "weather forecast"]
-  },
-  10: {
-    title: "Communication in the Future (Giao tiếp trong Tương lai)",
-    topic: "Dự đoán cách giới trẻ giao tiếp trong 20 năm tới",
-    grammarFocus: "Thì Tương lai tiếp diễn (S + will be + V-ing) và giới từ chỉ thời gian/nơi chốn.",
-    expectedContent: "Dự đoán công nghệ mới: kính thông minh, hình ảnh không gian 3D (hologram), thần giao cách cảm, dịch thuật AI tức thì.",
-    keywords: ["communication", "3D hologram", "telepathy", "VR glasses", "AI translator", "future device", "smart glasses", "connect"]
-  },
-  11: {
-    title: "Science and Technology (Khoa học và Công nghệ)",
-    topic: "Phát minh khoa học công nghệ hữu ích trong đời sống",
-    grammarFocus: "Câu gián tiếp dạng trần thuật (Reported Speech - Statements) với quy tắc lùi thì và đổi đại từ.",
-    expectedContent: "Giới thiệu phát minh (năng lượng mặt trời, AI, robot hình người, y học nano) và lợi ích nâng cao chất lượng cuộc sống.",
-    keywords: ["invention", "artificial intelligence", "solar panels", "smart devices", "convenient", "human life", "robot", "breakthrough"]
-  },
-  12: {
-    title: "Life on Other Planets (Sự sống trên Hành tinh Khác)",
-    topic: "Tưởng tượng về cuộc sống trên sao Hỏa hoặc hành tinh khác",
-    grammarFocus: "Câu hỏi gián tiếp (Reported Questions - Yes/No questions với if/whether & Wh-questions).",
-    expectedContent: "Tưởng tượng nơi ở (mái vòm oxy), phương tiện di chuyển, môi trường không trọng lượng và trải nghiệm thám hiểm không gian.",
-    keywords: ["Mars", "spacecraft", "gravity", "oxygen dome", "space settlement", "extraterrestrial", "alien", "telescope", "astronaut"]
-  }
-};
+}> = Object.fromEntries(GS8_SCOPE.map(scope => [scope.id, {
+  title: scope.writing[0],
+  topic: scope.writing[2],
+  grammarFocus: scope.focus,
+  expectedContent: scope.writing[3],
+  keywords: scope.keywords
+}]));
 
 app.post("/api/ai/evaluate-writing", async (req, res) => {
   try {
@@ -1145,6 +1067,7 @@ BẮT BUỘC ĐỌC VÀ PHÂN TÍCH TOÀN BỘ BÀI VIẾT THỰC TẾ CỦA H�
     const userPrompt = `ĐỀ BÀI UNIT ${parsedUnitId}: "${cleanPrompt}"
 ${promptVi ? `(Dịch nghĩa: "${promptVi}")` : ''}
 Chủ đề Unit ${parsedUnitId}: ${unitSpec.topic}
+Yêu cầu nội dung: ${unitSpec.expectedContent}
 Ngữ pháp trọng tâm Unit ${parsedUnitId}: ${unitSpec.grammarFocus}
 
 BÀI VIẾT CỦA HỌC SINH (ĐỌC VÀ PHÂN TÍCH TOÀN BỘ NỘI DUNG THỰC TẾ):

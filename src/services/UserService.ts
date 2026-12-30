@@ -1,3 +1,4 @@
+import { CURRICULUM_VERSION } from '../data/globalSuccess8Scope';
 import { UserProfile, LearningHistoryItem, UserSettings, LessonType, UnitTopicProgress } from '../types';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, updateProfile as updateAuthProfile } from 'firebase/auth';
 import type { User } from 'firebase/auth';
@@ -527,7 +528,7 @@ export class UserService {
       history: [historyItem, ...(user.history || [])]
     };
 
-    this.saveUser(updatedUser, details ? this.makeAttempt(user, 'unit-section', `unit_${unitId}_${sectionType}`, unitId, sectionName, sectionType.toUpperCase(), score, details) : undefined);
+    this.saveUser(updatedUser, details ? this.makeAttempt(user, 'unit-section', `${CURRICULUM_VERSION}:unit_${unitId}_${sectionType}`, unitId, sectionName, sectionType.toUpperCase(), score, details) : undefined);
     return { user: updatedUser, progress: updatedUnitProgress, leveledUp };
   }
 }
