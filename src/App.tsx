@@ -3,6 +3,7 @@ import { Lock, X } from 'lucide-react';
 import { UserProfile, Lesson, Unit, UnitTopicComprehensive } from './types';
 import { COMPREHENSIVE_UNITS } from './data/comprehensiveUnits';
 import { UserService } from './services/UserService';
+import { isCloudProduction, isEmulator } from './services/FirebaseService';
 import { Header } from './components/common/Header';
 import { Navigation, NavTab } from './components/common/Navigation';
 import { GasSetupModal } from './components/common/GasSetupModal';
@@ -30,7 +31,9 @@ export function App() {
   const [user, setUser] = useState<UserProfile>(() => UserService.getUser());
   
   // 🔒 Authentication session state
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => UserService.isSessionActive());
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [syncError, setSyncError] = useState(false);
 
   // Auto-check Local Storage session: If session active, skip Login screen and go to HOME
   const [currentTab, setCurrentTab] = useState<NavTab>(() => {
@@ -74,11 +77,22 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    // Initial daily login check only if session is active
-    if (UserService.isSessionActive()) {
-      const updated = UserService.checkDailyStreak();
-      setUser(updated);
-    }
+    const unsubscribe = UserService.observeSession(profile => {
+      setUser(profile || UserService.getUser());
+      setIsLoggedIn(!!profile);
+      setCurrentTab(profile ? 'HOME' : 'LOGIN');
+      setIsMobileNavOpen(false);
+      setIsHeartModalOpen(false);
+      setIsReminderModalOpen(false);
+      setActiveLesson(null);
+      setActiveUnitTopic(null);
+      setIsAuthModalOpen(false);
+      setAuthReady(true);
+      setSyncError(false);
+    }, message => { setLoginNotice(message); setAuthReady(true); });
+    const onSyncError = () => setSyncError(true);
+    window.addEventListener('octareng-sync-error', onSyncError);
+    return () => { unsubscribe(); window.removeEventListener('octareng-sync-error', onSyncError); };
   }, []);
 
   // Handle URL action parameters (e.g., ?action=study or #study from notification click)
@@ -98,6 +112,7 @@ export function App() {
       } catch (e) {}
     };
 
+    if (!authReady) return;
     handleUrlActions();
 
     // Listen for Service Worker notification click messages
@@ -115,7 +130,7 @@ export function App() {
         navigator.serviceWorker.removeEventListener('message', handleSwMessage);
       };
     }
-  }, []);
+  }, [authReady]);
 
   // Automated Daily Study Reminder: Checks timer and triggers OS notification even without 'Nghe thu'
   useEffect(() => {
@@ -172,12 +187,17 @@ export function App() {
     setActiveLesson({ lesson, unit });
   };
 
-  const handleLogout = () => {
-    UserService.logout();
-    setIsLoggedIn(false);
-    setActiveLesson(null);
-    setActiveUnitTopic(null);
-    setCurrentTab('LOGIN');
+  const handleLogout = async () => {
+    try {
+      await UserService.logout();
+      setUser(UserService.getUser());
+      setIsLoggedIn(false);
+      setActiveLesson(null);
+      setActiveUnitTopic(null);
+      setCurrentTab('LOGIN');
+    } catch (error) {
+      setLoginNotice((error as Error).message || 'Không thể đăng xuất. Vui lòng thử lại.');
+    }
   };
 
   const handleSelectNavTab = (tab: NavTab) => {
@@ -240,9 +260,12 @@ export function App() {
     setCurrentTab(tab);
   };
 
+  if (!authReady) return <div role="status" className="min-h-screen flex items-center justify-center bg-pink-50 text-pink-800 font-bold">🐙 Đang kiểm tra phiên Firebase…</div>;
   return (
     <div className="min-h-screen bg-gradient-to-b from-pink-100/40 via-rose-50/20 to-pink-100/40 p-1 sm:p-2.5 md:p-4 flex flex-col items-center justify-start text-slate-900 font-sans antialiased select-none overflow-x-hidden">
       
+      {!isCloudProduction && <div className="w-full text-center bg-amber-100 text-amber-900 text-xs font-bold p-2 rounded-xl mb-2">BẢN THỬ NGHIỆM · {isEmulator ? 'Firebase Emulator (dữ liệu local)' : 'Firebase Cloud Test'} · Không phải web chính thức</div>}
+      {syncError && isLoggedIn && <div role="alert" className="bg-rose-100 text-rose-900 p-3 rounded-xl text-xs font-bold">Đồng bộ tiến độ gặp lỗi. <button className="underline" onClick={async () => { if (await UserService.saveUser(UserService.getUser())) setSyncError(false); }}>Thử lại</button></div>}
       {/* 🔒 Floating Login Required Notice Toast */}
       {loginNotice && (
         <div 
@@ -280,7 +303,7 @@ export function App() {
       <div className="w-full max-w-7xl bg-gradient-to-br from-pink-50/50 via-rose-50/25 to-white rounded-2xl sm:rounded-3xl border-2 border-pink-200/90 shadow-xl sm:shadow-2xl shadow-rose-300/20 flex flex-col min-h-[calc(100vh-0.5rem)] sm:min-h-[calc(100vh-1.25rem)] md:min-h-[calc(100vh-2rem)] relative overflow-hidden">
 
         {/* Header Bar */}
-        <Header
+        {isLoggedIn && <Header
           user={user}
           onOpenProfile={() => {
             if (!isLoggedIn) {
@@ -302,7 +325,7 @@ export function App() {
             }
             handleSelectNavTab('HOME');
           }}
-          onOpenGasModal={() => setIsGasModalOpen(true)}
+          onOpenGasModal={() => { setLoginNotice("Google Sheets đã tắt trên bản Firebase thử nghiệm."); }}
           onOpenHeartModal={() => {
             if (!isLoggedIn) {
               triggerLoginRequiredNotice();
@@ -311,28 +334,27 @@ export function App() {
             setIsHeartModalOpen(true);
           }}
           onToggleMobileMenu={() => setIsMobileNavOpen(prev => !prev)}
-        />
+        />}
 
         {/* Main Container with Sidebar + Content */}
         <div className="flex-1 w-full mx-auto flex flex-row gap-2 sm:gap-4 md:gap-6 px-1.5 sm:px-3 md:px-4 py-2 sm:py-4 md:py-6 mb-0">
           
           {/* Navigation Sidebar */}
-          <Navigation
+          {isLoggedIn && <Navigation
             currentTab={currentTab}
             onSelectTab={handleSelectNavTab}
             isDoingExercise={Boolean(activeLesson || activeUnitTopic)}
             isMobileOpen={isMobileNavOpen}
             setIsMobileOpen={setIsMobileNavOpen}
-          />
+          />}
 
           {/* Content Viewport */}
-          <main className="flex-1 min-w-0">
+          <main className={`flex-1 min-w-0 ${!isLoggedIn ? "flex flex-col items-center justify-center py-5 sm:py-8" : ""}`}>
             {!isLoggedIn ? (
               <>
                 {currentTab === 'REGISTER' && (
                   <RegisterScreen
                     onSuccess={(updatedUser) => {
-                      UserService.setSessionActive(updatedUser);
                       handleUserUpdate(updatedUser);
                       setIsLoggedIn(true);
                       setCurrentTab('HOME');
@@ -355,12 +377,12 @@ export function App() {
                 {(currentTab === 'LOGIN' || (currentTab !== 'REGISTER' && currentTab !== 'WELCOME')) && (
                   <LoginScreen
                     onSuccess={(updatedUser) => {
-                      UserService.setSessionActive(updatedUser);
                       handleUserUpdate(updatedUser);
                       setIsLoggedIn(true);
                       setCurrentTab('HOME');
                     }}
                     onBack={() => setCurrentTab('WELCOME')}
+                    onRegister={() => setCurrentTab('REGISTER')}
                   />
                 )}
               </>
@@ -371,7 +393,7 @@ export function App() {
                     user={user}
                     onSelectUnitTopic={(topic, initialTab) => setActiveUnitTopic({ unit: topic, initialTab })}
                     onNavigateTab={handleSelectNavTab}
-                    onOpenGasModal={() => setIsGasModalOpen(true)}
+                    onOpenGasModal={() => { setLoginNotice("Google Sheets đã tắt trên bản Firebase thử nghiệm."); }}
                     onOpenHeartModal={() => setIsHeartModalOpen(true)}
                   />
                 )}
@@ -408,7 +430,7 @@ export function App() {
                 {currentTab === 'LEADERBOARD' && (
                   <LeaderboardScreen
                     user={user}
-                    onOpenGasModal={() => setIsGasModalOpen(true)}
+                    onOpenGasModal={() => { setLoginNotice("Google Sheets đã tắt trên bản Firebase thử nghiệm."); }}
                   />
                 )}
 
@@ -424,8 +446,8 @@ export function App() {
                   <ProfileScreen
                     user={user}
                     onUserUpdate={handleUserUpdate}
-                    onOpenGasModal={() => setIsGasModalOpen(true)}
-                    onOpenAuthModal={() => setIsAuthModalOpen(true)}
+                    onOpenGasModal={() => { setLoginNotice("Google Sheets đã tắt trên bản Firebase thử nghiệm."); }}
+                    onOpenAuthModal={handleLogout}
                     onLogout={handleLogout}
                   />
                 )}
@@ -444,7 +466,7 @@ export function App() {
         </div>
 
         {/* 🌸 Designed By App Footer styled as requested */}
-        <footer className="mt-auto px-3 sm:px-4 pb-5 pt-2">
+        {isLoggedIn && <footer className="mt-auto px-3 sm:px-4 pb-5 pt-2">
           <div className="max-w-4xl mx-auto bg-[#ffeef4] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 border-2 border-pink-300 shadow-xs flex flex-col items-center justify-center text-center relative overflow-hidden">
             
             {/* Top Cute Icon Row from Image: 📚 ⭐ 💖 🌟 🎓 💡 🏆 */}
@@ -483,7 +505,7 @@ export function App() {
             </div>
 
           </div>
-        </footer>
+        </footer>}
 
       </div>
 
@@ -547,7 +569,7 @@ export function App() {
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         onLoginSuccess={(updatedUser) => {
-          UserService.setSessionActive(updatedUser);
+
           setUser(updatedUser);
           setIsLoggedIn(true);
         }}

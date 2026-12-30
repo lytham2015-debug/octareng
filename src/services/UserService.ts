@@ -1,9 +1,9 @@
+import { CURRICULUM_VERSION } from '../data/globalSuccess8Scope';
 import { UserProfile, LearningHistoryItem, UserSettings, LessonType, UnitTopicProgress } from '../types';
-import { GoogleSheetsService } from './GoogleSheetsService';
-
-const USER_STORAGE_KEY = 'octareng_user_profile';
-const ACCOUNTS_DB_KEY = 'octareng_student_accounts';
-const ACTIVE_SESSION_KEY = 'octareng_session_active';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, updateProfile as updateAuthProfile } from 'firebase/auth';
+import type { User } from 'firebase/auth';
+import type { AttemptDetails, LearningAttempt } from './LearningAttempt';
+import { auth, authError, googleSignIn, loadOrCreateProfile, persistProfile } from './FirebaseService';
 
 const DEFAULT_SETTINGS: UserSettings = {
   theme: 'light',
@@ -40,113 +40,147 @@ export const DEFAULT_STUDENT_PROFILE: Omit<UserProfile, 'id' | 'email' | 'fullNa
 };
 
 export class UserService {
+  private static profile: UserProfile | null = null;
+  private static busy = false;
+  private static generation = 0;
+  private static writes: Promise<void> = Promise.resolve();
+  private static writeError = false;
+  // Failed writes stay queued for the same signed-in student and are retried with the next save.
+  private static pendingAttempts = new Map<string, LearningAttempt>();
+  private static pendingOwner: string | null = null;
+
   public static getUser(): UserProfile {
-    if (typeof window === 'undefined') {
-      return {
-        id: 'st_guest',
-        fullName: 'Học Sinh',
-        email: 'hocsinh@octareng.edu.vn',
-        className: 'Lớp 8A1',
-        avatar: '🚀',
-        ...DEFAULT_STUDENT_PROFILE
-      };
-    }
-
-    const stored = localStorage.getItem(USER_STORAGE_KEY);
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        if (parsed && typeof parsed === 'object') {
-          return {
-            ...DEFAULT_STUDENT_PROFILE,
-            ...parsed,
-            settings: {
-              ...DEFAULT_SETTINGS,
-              ...(parsed.settings || {})
-            },
-            unlockedUnits: Array.isArray(parsed.unlockedUnits) && parsed.unlockedUnits.length > 0 ? parsed.unlockedUnits : [1],
-            completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
-            completedVocabulary: Array.isArray(parsed.completedVocabulary) ? parsed.completedVocabulary : [],
-            completedGrammar: Array.isArray(parsed.completedGrammar) ? parsed.completedGrammar : [],
-            completedReading: Array.isArray(parsed.completedReading) ? parsed.completedReading : [],
-            completedListening: Array.isArray(parsed.completedListening) ? parsed.completedListening : [],
-            completedWriting: Array.isArray(parsed.completedWriting) ? parsed.completedWriting : [],
-            completedSpeaking: Array.isArray(parsed.completedSpeaking) ? parsed.completedSpeaking : [],
-            badges: Array.isArray(parsed.badges) ? parsed.badges : ['badge_first_step'],
-            unlockedItems: Array.isArray(parsed.unlockedItems) ? parsed.unlockedItems : [],
-            activeFrame: typeof parsed.activeFrame === 'string' ? parsed.activeFrame : undefined,
-            activeTitle: typeof parsed.activeTitle === 'string' ? parsed.activeTitle : undefined,
-            streakFreezeCount: typeof parsed.streakFreezeCount === 'number' ? parsed.streakFreezeCount : 0,
-            unlockedCoinMilestones: Array.isArray(parsed.unlockedCoinMilestones) ? parsed.unlockedCoinMilestones : [],
-            history: Array.isArray(parsed.history) ? parsed.history : [],
-            lessonStars: parsed.lessonStars || {},
-            lessonScores: parsed.lessonScores || {}
-          };
-        }
-      } catch {
-        // fallback
-      }
-    }
-
-    const defaultUser: UserProfile = {
-      id: 'st_demo',
-      fullName: 'Bảo Anh',
-      email: 'baoanh.lop8a1@gmail.com',
-      className: 'Lớp 8A1',
-      avatar: '🚀',
-      ...DEFAULT_STUDENT_PROFILE
+    return (this.profile?.id === auth.currentUser?.uid ? this.profile : null) || {
+      ...DEFAULT_STUDENT_PROFILE, lastActiveDate: new Date().toISOString().split('T')[0],
+      id: 'st_guest', fullName: 'Học sinh', email: '', className: '', avatar: '🐙'
     };
-    this.saveLocally(defaultUser);
-    return defaultUser;
   }
 
   public static isSessionActive(): boolean {
-    if (typeof window === 'undefined') return false;
-    const sessionFlag = localStorage.getItem(ACTIVE_SESSION_KEY);
-    const userProfile = localStorage.getItem(USER_STORAGE_KEY);
-    return sessionFlag === 'true' && !!userProfile;
+    return !!this.profile && this.profile.id === auth.currentUser?.uid;
   }
 
-  public static setSessionActive(user: UserProfile): UserProfile {
-    if (typeof window === 'undefined') return user;
-    const checkedUser = this.checkDailyStreakForUser(user);
-    this.saveLocally(checkedUser);
-    localStorage.setItem(ACTIVE_SESSION_KEY, 'true');
-    return checkedUser;
-  }
-
-  public static logout(): void {
-    if (typeof window === 'undefined') return;
-    localStorage.removeItem(ACTIVE_SESSION_KEY);
-  }
-
-  public static saveLocally(user: UserProfile): void {
-    if (typeof window === 'undefined') return;
-    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-  }
-
-  public static async saveUser(user: UserProfile, password?: string): Promise<void> {
-    this.saveLocally(user);
-
-    // Save account to local accounts database for multi-user support
-    if (typeof window !== 'undefined' && user.email) {
-      try {
-        const rawAccounts = localStorage.getItem(ACCOUNTS_DB_KEY);
-        const accounts = rawAccounts ? JSON.parse(rawAccounts) : {};
-        accounts[user.email.toLowerCase()] = {
-          user,
-          password: password || accounts[user.email.toLowerCase()]?.password || ''
-        };
-        localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(accounts));
-      } catch (e) {
-        console.error('Error saving local account:', e);
-      }
+  private static async activate(identity: User, data?: {fullName?: string; className?: string; avatar?: string}): Promise<UserProfile> {
+    const defaults: UserProfile = {
+      ...DEFAULT_STUDENT_PROFILE, lastActiveDate: new Date().toISOString().split('T')[0],
+      id: identity.uid, email: identity.email || '', fullName: data?.fullName || identity.displayName || 'Học sinh',
+      className: data?.className || 'Chưa cập nhật lớp', avatar: data?.avatar || '🐙'
+    };
+    const profile = await loadOrCreateProfile(identity, defaults);
+    if (auth.currentUser?.uid !== identity.uid) throw new Error('Phiên đã thay đổi.');
+    if (this.pendingOwner !== identity.uid) {
+      this.pendingAttempts.clear();
+      this.pendingOwner = identity.uid;
+      this.writeError = false;
     }
+    this.profile = profile;
+    return this.checkDailyStreakForUser(profile);
+  }
 
-    // Sync to Google Sheets via Google Apps Script Web App API
-    GoogleSheetsService.syncStudentToSheet(user, password).catch(err => {
-      console.log('Google Sheets sync background process:', err);
+  public static observeSession(onChange: (profile: UserProfile | null) => void, onError: (message: string) => void): () => void {
+    let mounted = true;
+    const unsubscribe = onAuthStateChanged(auth, async identity => {
+      const generation = ++this.generation;
+      if (this.busy) return;
+      if (!identity) {
+        this.profile = null;
+        if (mounted) onChange(null);
+        return;
+      }
+      if (this.profile && this.profile.id !== identity.uid) {
+        this.profile = null;
+        if (mounted) onChange(null);
+      }
+      try {
+        const profile = await this.activate(identity);
+        if (mounted && generation === this.generation) onChange(profile);
+      } catch (error) {
+        if (mounted && generation === this.generation) {
+          this.profile = null;
+          onChange(null);
+          onError(authError(error));
+        }
+      }
     });
+    return () => { mounted = false; unsubscribe(); };
+  }
+
+  public static async logout(): Promise<void> {
+    // Wait for pending progress writes; do not silently discard failed writes.
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([this.writes, new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('Đồng bộ chưa hoàn tất. Kiểm tra mạng rồi thử lại.')), 8000);
+      })]);
+    } finally { if (timeout) clearTimeout(timeout); }
+    if (this.writeError || this.pendingAttempts.size) throw new Error('Tiến độ chưa được đồng bộ. Hãy đồng bộ lại ở Hồ sơ trước khi đăng xuất.');
+    await signOut(auth);
+    this.profile = null;
+    this.pendingAttempts.clear();
+    this.pendingOwner = null;
+  }
+
+  public static async saveUser(user: UserProfile, attempt?: LearningAttempt): Promise<boolean> {
+    if (!this.isSessionActive() || user.id !== auth.currentUser?.uid) return false;
+    this.profile = user;
+    if (attempt) {
+      this.pendingOwner = user.id;
+      this.pendingAttempts.set(attempt.id, attempt);
+    }
+    const snapshot = JSON.parse(JSON.stringify(user)) as UserProfile;
+    const queuedIds = Array.from(this.pendingAttempts.keys());
+    const save = this.writes.then(async () => {
+      if (auth.currentUser?.uid !== snapshot.id || this.pendingOwner !== snapshot.id) {
+        throw new Error('Phiên đăng nhập đã thay đổi.');
+      }
+      const pending = queuedIds.map(id => this.pendingAttempts.get(id)).filter((item): item is LearningAttempt => !!item);
+      for (let i = 0; i < Math.max(1, pending.length); i += 10) {
+        const chunk = pending.slice(i, i + 10);
+        await persistProfile(snapshot, chunk);
+        for (const item of chunk) this.pendingAttempts.delete(item.id);
+      }
+    });
+    this.writes = save.then(() => { this.writeError = false; }, () => {
+      this.writeError = true;
+      window.dispatchEvent(new CustomEvent('octareng-sync-error'));
+    });
+    try { await save; return true; } catch { return false; }
+  }
+
+  private static async authenticate(operation: () => Promise<User>, data?: {fullName?: string; className?: string; avatar?: string}): Promise<{success: boolean; message: string; user?: UserProfile}> {
+    if (this.busy || this.isSessionActive()) return { success: false, message: 'Vui lòng hoàn tất phiên hiện tại trước.' };
+    this.busy = true;
+    let identity: User | null = null;
+    try {
+      identity = await operation();
+      const user = await this.activate(identity, data);
+      return { success: true, message: 'Đăng nhập thành công!', user };
+    } catch (error) {
+      if (identity && auth.currentUser?.uid === identity.uid) await signOut(auth).catch(() => {});
+      this.profile = null;
+      return { success: false, message: authError(error) };
+    } finally { this.busy = false; }
+  }
+
+  public static registerNewStudent(data: {fullName: string; className: string; email: string; avatar: string; password?: string}) {
+    return this.authenticate(async () => {
+      const credential = await createUserWithEmailAndPassword(auth, data.email.trim().toLowerCase(), data.password || '');
+      // Registration remains valid even if setting the display name fails.
+      await updateAuthProfile(credential.user, {displayName: data.fullName}).catch(() => {});
+      return credential.user;
+    }, data);
+  }
+
+  public static authenticateStudent(email: string, password: string, _className?: string) {
+    return this.authenticate(async () => (await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password)).user);
+  }
+
+  public static authenticateGoogle(className?: string) {
+    return this.authenticate(async () => (await googleSignIn()).user, {className});
+  }
+
+  public static async resetPassword(email: string): Promise<void> {
+    await sendPasswordResetEmail(auth, email.trim().toLowerCase());
   }
 
   private static getDaysDifference(dateStr1: string, dateStr2: string): number {
@@ -248,350 +282,22 @@ export class UserService {
     return updated;
   }
 
-  public static isEmailRegisteredLocally(email: string): boolean {
-    if (typeof window === 'undefined' || !email) return false;
-    const clean = email.trim().toLowerCase();
-    try {
-      // 1. Check local accounts database
-      const raw = localStorage.getItem(ACCOUNTS_DB_KEY);
-      if (raw) {
-        const accounts = JSON.parse(raw);
-        if (accounts && typeof accounts === 'object') {
-          for (const key of Object.keys(accounts)) {
-            if (key.trim().toLowerCase() === clean) {
-              return true;
-            }
-            if (accounts[key]?.user?.email && accounts[key].user.email.trim().toLowerCase() === clean) {
-              return true;
-            }
-          }
-        }
-      }
-
-      // 2. Check current active stored profile
-      const stored = localStorage.getItem(USER_STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.email && parsed.email.trim().toLowerCase() === clean) {
-          if (parsed.id !== 'st_guest' && parsed.id !== 'st_demo') {
-            return true;
-          }
-        }
-      }
-    } catch (e) {
-      console.error('Error checking local email existence:', e);
-    }
-    return false;
-  }
-
-  public static async checkEmailExists(email: string): Promise<boolean> {
-    const clean = (email || '').trim().toLowerCase();
-    if (!clean) return false;
-
-    // 1. Check local storage
-    if (this.isEmailRegisteredLocally(clean)) {
-      return true;
-    }
-
-    // 2. Check remote Google Sheets / cloud database
-    try {
-      const existsOnSheet = await GoogleSheetsService.checkEmailExistsOnSheet(clean);
-      if (existsOnSheet) {
-        return true;
-      }
-    } catch (err) {
-      console.warn('Error checking remote email existence:', err);
-    }
-
-    return false;
-  }
-
-  public static isValidGmail(email: string): boolean {
-    const clean = (email || '').trim().toLowerCase();
-    return /^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(clean);
-  }
-
-  public static async registerNewStudent(
-    studentData: { fullName: string; className: string; email: string; avatar: string; password?: string }
-  ): Promise<{ success: boolean; message: string; user?: UserProfile }> {
-    const cleanEmail = (studentData.email || '').trim().toLowerCase();
-    if (!cleanEmail) {
-      return { success: false, message: 'Vui lòng nhập địa chỉ Gmail.' };
-    }
-
-    if (!this.isValidGmail(cleanEmail)) {
-      return { success: false, message: 'Vui lòng nhập đúng địa chỉ Gmail có dạng @gmail.com.' };
-    }
-
-    // Step 1: Check if email already exists anywhere (locally or on remote sheet)
-    const alreadyExists = await this.checkEmailExists(cleanEmail);
-    if (alreadyExists || this.isEmailRegisteredLocally(cleanEmail) || !!this.getLocalAccount(cleanEmail)) {
-      return {
-        success: false,
-        message: 'Gmail này đã được sử dụng. Vui lòng nhập Gmail mới hoàn toàn.'
-      };
-    }
-
-    // Step 2: Create new student profile
-    const newProfile: UserProfile = {
-      id: `std_${Date.now()}`,
-      fullName: studentData.fullName.trim(),
-      email: cleanEmail,
-      className: studentData.className.trim() || 'Lớp 8A1',
-      avatar: studentData.avatar || '🚀',
-      ...DEFAULT_STUDENT_PROFILE,
-      coins: 100
-    };
-
-    // Step 3: Register to remote Google Sheets with duplicate safety
-    const sheetRes = await GoogleSheetsService.registerStudentOnSheet(newProfile, studentData.password);
-    if (sheetRes && sheetRes.success === false) {
-      return {
-        success: false,
-        message: 'Gmail này đã được sử dụng. Vui lòng nhập Gmail mới hoàn toàn.'
-      };
-    }
-
-    // Step 4: Save locally only upon confirmed unique registration
-    this.saveLocally(newProfile);
-    this.setSessionActive(newProfile);
-
-    if (typeof window !== 'undefined') {
-      try {
-        const rawAccounts = localStorage.getItem(ACCOUNTS_DB_KEY);
-        const accounts = rawAccounts ? JSON.parse(rawAccounts) : {};
-        accounts[cleanEmail] = {
-          user: newProfile,
-          password: studentData.password || ''
-        };
-        localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(accounts));
-      } catch (e) {
-        console.error('Error saving local account:', e);
-      }
-    }
-
+  private static makeAttempt(
+    user: UserProfile, kind: LearningAttempt['kind'], activityId: string, unitId: number | null,
+    title: string, section: string, score: number, details: AttemptDetails
+  ): LearningAttempt {
     return {
-      success: true,
-      message: 'Đăng ký tài khoản học sinh thành công!',
-      user: newProfile
+      schemaVersion: 1, id: crypto.randomUUID(), studentId: user.id, kind, activityId, unitId, title, section,
+      submittedAt: new Date().toISOString(), score: Math.min(100, Math.max(0, Math.round(score))),
+      durationSeconds: details.durationSeconds, answers: details.answers,
+      ...(details.writing ? { writing: details.writing } : {})
     };
   }
 
-  public static async authenticateStudent(
-    email: string,
-    password: string,
-    className?: string
-  ): Promise<{ success: boolean; user?: UserProfile; message: string }> {
-    const cleanEmail = (email || '').trim().toLowerCase();
-    const cleanPassword = (password || '').trim();
-    const cleanClassName = (className || '').trim() || 'Lớp 8';
-
-    if (!cleanEmail) {
-      return { success: false, message: 'Vui lòng nhập địa chỉ Gmail.' };
-    }
-
-    if (!this.isValidGmail(cleanEmail)) {
-      return { success: false, message: 'Vui lòng nhập đúng địa chỉ Gmail có dạng @gmail.com.' };
-    }
-
-    if (!cleanPassword) {
-      return { success: false, message: 'Vui lòng nhập mật khẩu.' };
-    }
-
-    // Step 1: Check in Local Accounts DB
-    const localAcc = this.getLocalAccount(cleanEmail);
-    if (localAcc && localAcc.user) {
-      const storedPass = (localAcc.password || '').trim();
-      if (storedPass) {
-        if (storedPass === cleanPassword) {
-          // Correct password -> Login into existing old account with all stats preserved
-          if (cleanClassName && cleanClassName !== 'Lớp 8') {
-            localAcc.user.className = cleanClassName;
-          }
-          const activeUser = this.setSessionActive(localAcc.user);
-          this.saveLocally(localAcc.user);
-          this.saveUser(localAcc.user, cleanPassword);
-          return {
-            success: true,
-            user: activeUser,
-            message: 'Đăng nhập thành công!'
-          };
-        } else {
-          // Gmail exists locally, but password does not match -> DO NOT create new account
-          return {
-            success: false,
-            message: 'Mật khẩu không đúng, vui lòng nhập lại.'
-          };
-        }
-      } else {
-        // Local account exists but had no password recorded: assign this password & log in
-        localAcc.password = cleanPassword;
-        if (cleanClassName && cleanClassName !== 'Lớp 8') {
-          localAcc.user.className = cleanClassName;
-        }
-        this.saveUser(localAcc.user, cleanPassword);
-        const activeUser = this.setSessionActive(localAcc.user);
-        return {
-          success: true,
-          user: activeUser,
-          message: 'Đăng nhập thành công!'
-        };
-      }
-    }
-
-    // Step 2: Query remote Google Sheets / Cloud Database if connected
-    const gasUrl = GoogleSheetsService.getGasUrl();
-    if (gasUrl) {
-      try {
-        const sheetRes = await GoogleSheetsService.fetchStudentFromSheet(cleanEmail, cleanPassword);
-        
-        if (sheetRes && sheetRes.success === true && sheetRes.user) {
-          // Found on sheet with correct password!
-          const studentProfile: UserProfile = {
-            ...DEFAULT_STUDENT_PROFILE,
-            ...(sheetRes.user as UserProfile),
-            id: sheetRes.user.id || `std_${Date.now()}`,
-            fullName: sheetRes.user.fullName || cleanEmail.split('@')[0],
-            email: cleanEmail,
-            className: (cleanClassName !== 'Lớp 8' ? cleanClassName : sheetRes.user.className) || 'Lớp 8',
-            avatar: sheetRes.user.avatar || '🚀'
-          };
-          this.saveLocally(studentProfile);
-          this.setSessionActive(studentProfile);
-          this.saveUser(studentProfile, cleanPassword);
-          return {
-            success: true,
-            user: studentProfile,
-            message: 'Đăng nhập thành công!'
-          };
-        }
-
-        if (sheetRes && sheetRes.message) {
-          const msg = sheetRes.message.toLowerCase();
-          if (msg.includes('mật khẩu') || msg.includes('password') || msg.includes('incorrect') || msg.includes('không chính xác') || msg.includes('không đúng')) {
-            return {
-              success: false,
-              message: 'Mật khẩu không đúng, vui lòng nhập lại.'
-            };
-          }
-        }
-
-        // Check if email actually exists on the sheet -> wrong password
-        const emailExistsOnSheet = await GoogleSheetsService.checkEmailExistsOnSheet(cleanEmail);
-        if (emailExistsOnSheet) {
-          return {
-            success: false,
-            message: 'Mật khẩu không đúng, vui lòng nhập lại.'
-          };
-        }
-      } catch (err) {
-        console.warn('Error authenticating with Google Sheets:', err);
-      }
-    }
-
-    // Step 3: Check if email exists locally under any other key/stored profile
-    if (this.isEmailRegisteredLocally(cleanEmail)) {
-      return {
-        success: false,
-        message: 'Mật khẩu không đúng, vui lòng nhập lại.'
-      };
-    }
-
-    // Step 4: Gmail does NOT exist yet -> AUTOMATICALLY create new student account!
-    // Format a clean student name from email prefix
-    const emailPrefix = cleanEmail.split('@')[0] || 'Học Sinh';
-    const formattedName = emailPrefix
-      .replace(/[._-]/g, ' ')
-      .replace(/\b\w/g, (c) => c.toUpperCase()) || 'Học Sinh';
-
-    const newStudentProfile: UserProfile = {
-      id: `std_${Date.now()}`,
-      fullName: formattedName,
-      email: cleanEmail,
-      className: cleanClassName,
-      avatar: '🚀',
-      level: 1,
-      xp: 0,
-      coins: 0,
-      hearts: 5,
-      maxHearts: 5,
-      streak: 1,
-      lastActiveDate: new Date().toISOString().split('T')[0],
-      completedLessons: [],
-      completedVocabulary: [],
-      completedGrammar: [],
-      completedReading: [],
-      completedListening: [],
-      completedWriting: [],
-      completedSpeaking: [],
-      lessonStars: {},
-      lessonScores: {},
-      unlockedUnits: [1],
-      totalStudyTime: 0,
-      badges: [],
-      unlockedItems: [],
-      history: [],
-      settings: DEFAULT_SETTINGS
-    };
-
-    // Save to local accounts database
-    if (typeof window !== 'undefined') {
-      try {
-        const rawAccounts = localStorage.getItem(ACCOUNTS_DB_KEY);
-        const accounts = rawAccounts ? JSON.parse(rawAccounts) : {};
-        accounts[cleanEmail] = {
-          user: newStudentProfile,
-          password: cleanPassword
-        };
-        localStorage.setItem(ACCOUNTS_DB_KEY, JSON.stringify(accounts));
-      } catch (e) {
-        console.error('Error saving new student account:', e);
-      }
-    }
-
-    // Register to Google Sheets if connected
-    if (gasUrl) {
-      try {
-        await GoogleSheetsService.registerStudentOnSheet(newStudentProfile, cleanPassword);
-      } catch (e) {
-        console.warn('Error registering new student to Google Sheets:', e);
-      }
-    }
-
-    // Save locally and activate session
-    this.saveLocally(newStudentProfile);
-    this.setSessionActive(newStudentProfile);
-
-    return {
-      success: true,
-      user: newStudentProfile,
-      message: 'Tạo tài khoản và đăng nhập thành công!'
-    };
-  }
-
-  public static getLocalAccount(email: string): { user: UserProfile; password?: string } | null {
-    if (typeof window === 'undefined' || !email) return null;
-    const cleanEmail = email.trim().toLowerCase();
-    try {
-      const raw = localStorage.getItem(ACCOUNTS_DB_KEY);
-      if (raw) {
-        const accounts = JSON.parse(raw);
-        if (accounts && typeof accounts === 'object') {
-          if (accounts[cleanEmail]) return accounts[cleanEmail];
-          for (const k of Object.keys(accounts)) {
-            if (k.trim().toLowerCase() === cleanEmail) {
-              return accounts[k];
-            }
-            if (accounts[k]?.user?.email && accounts[k].user.email.trim().toLowerCase() === cleanEmail) {
-              return accounts[k];
-            }
-          }
-        }
-      }
-    } catch (e) {
-      console.error('Error fetching local account:', e);
-    }
-    return null;
+  public static recordSpeakingAttempt(activityId: string, title: string, score: number, details: AttemptDetails): void {
+    if (!this.isSessionActive()) return;
+    const user = this.getUser();
+    this.saveUser(user, this.makeAttempt(user, 'speaking', activityId, null, title, 'SPEAKING', score, details));
   }
 
   public static recordLessonCompletion(
@@ -602,7 +308,8 @@ export class UserService {
     score: number, 
     xpEarned: number, 
     coinsEarned: number,
-    lessonType?: LessonType
+    lessonType?: LessonType,
+    details?: AttemptDetails
   ): { user: UserProfile; leveledUp: boolean } {
     const user = this.getUser();
     
@@ -686,8 +393,7 @@ export class UserService {
       history: [newHistoryItem, ...(user.history || [])]
     };
     
-    GoogleSheetsService.syncStudentToSheet(updatedUser);
-    this.saveUser(updatedUser);
+    this.saveUser(updatedUser, details ? this.makeAttempt(user, 'lesson', lessonId, unitId, lessonTitle, lessonType || 'LESSON', score, details) : undefined);
     return { user: updatedUser, leveledUp };
   }
 
@@ -718,7 +424,8 @@ export class UserService {
     sectionName: string,
     score: number, // 0 - 100
     xpEarned: number,
-    coinsEarned: number
+    coinsEarned: number,
+    details?: AttemptDetails
   ): { user: UserProfile; progress: UnitTopicProgress; leveledUp: boolean } {
     const user = this.getUser();
     const currentProgress = this.getUnitTopicProgress(unitId);
@@ -821,8 +528,7 @@ export class UserService {
       history: [historyItem, ...(user.history || [])]
     };
 
-    GoogleSheetsService.syncStudentToSheet(updatedUser);
-    this.saveUser(updatedUser);
+    this.saveUser(updatedUser, details ? this.makeAttempt(user, 'unit-section', `${CURRICULUM_VERSION}:unit_${unitId}_${sectionType}`, unitId, sectionName, sectionType.toUpperCase(), score, details) : undefined);
     return { user: updatedUser, progress: updatedUnitProgress, leveledUp };
   }
 }

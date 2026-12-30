@@ -5,6 +5,7 @@ import { Mic, Sparkles, Loader2, Volume2, Headphones, CheckCircle2, Square, Chec
 import { sounds } from '../../utils/soundEffects';
 import { AIService } from '../../services/AIService';
 import { UserService } from '../../services/UserService';
+import { answerEvidence, elapsedSeconds } from '../../services/LearningAttempt';
 import { SpeakingHistoryService } from '../../services/SpeakingHistoryService';
 import { triggerConfetti } from '../../utils/confetti';
 import { analyzeSpeechDiff } from '../../utils/phoneticGuide';
@@ -399,6 +400,8 @@ export const SpeakingScreen: React.FC<SpeakingScreenProps> = ({ user, onUserUpda
 
   // Record with Speech Recognition
   const handleStartRecording = () => {
+    if (isListening || isEvaluating) return;
+    const recordingStarted = Date.now();
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
       alert('Trình duyệt chưa hỗ trợ ghi âm Speech Recognition. Hãy dùng Chrome trên máy tính hoặc Android!');
@@ -420,6 +423,8 @@ export const SpeakingScreen: React.FC<SpeakingScreenProps> = ({ user, onUserUpda
       setShadowingProblemWords([]);
 
       recognition.onresult = async (event: any) => {
+        // Ignore stale results if the student changed account while the microphone was working.
+        if (!UserService.isSessionActive() || UserService.getUser().id !== user.id) return;
         const transcript = (event.results?.[0]?.[0]?.transcript || '').trim();
         setIsListening(false);
         setRecordedText(transcript);
@@ -444,6 +449,17 @@ Hệ thống không nghe rõ hoặc chưa thu đủ dữ liệu âm thanh từ m
           return;
         }
 
+        const durationSeconds = elapsedSeconds(recordingStarted);
+        const saveSpeakingResult = (score: number, passed: boolean, feedback: string) => {
+          if (UserService.getUser().id !== user.id) return;
+          UserService.recordSpeakingAttempt(currentSentenceItem.id, currentTopicMeta.name, score, {
+            durationSeconds,
+            answers: [answerEvidence({
+              id: currentSentenceItem.id, type: 'SPEAKING', prompt: 'Đọc câu mẫu',
+              content: currentSentenceItem.en, correctAnswer: currentSentenceItem.en, explanation: ''
+            }, transcript, passed, feedback)]
+          });
+        };
         setIsEvaluating(true);
         setShadowingStatus('🤖 AI đang phân tích kết quả nhận diện giọng nói...');
 
@@ -454,6 +470,7 @@ Hệ thống không nghe rõ hoặc chưa thu đủ dữ liệu âm thanh từ m
             currentTopicMeta.name
           );
 
+          saveSpeakingResult(evalResult.score, evalResult.score >= 70 || evalResult.isPassed, evalResult.feedback);
           setShadowingFeedback(evalResult.feedback);
           setShadowingScore(evalResult.score);
           setShadowingTargetPhrase(evalResult.targetPhrase || '');
@@ -477,6 +494,7 @@ Hệ thống không nghe rõ hoặc chưa thu đủ dữ liệu âm thanh từ m
           console.error(err);
           // Grounded fallback scoring based on exact phonetic word comparison
           const diff = analyzeSpeechDiff(currentSentenceItem.en, transcript);
+          saveSpeakingResult(diff.score, diff.score >= 70 || diff.isPassed, '[Đánh giá dự phòng] ' + diff.feedback);
           setShadowingScore(diff.score);
           setShadowingFeedback(diff.feedback);
           setShadowingTargetPhrase(diff.targetPhrase || '');

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { UserProfile, LeaderboardUser } from '../../types';
-import { GoogleSheetsService } from '../../services/GoogleSheetsService';
+import { LeaderboardService } from '../../services/LeaderboardService';
 import { Trophy, Medal, Flame, RefreshCw, FileSpreadsheet, Award } from 'lucide-react';
 import { sounds } from '../../utils/soundEffects';
 
@@ -12,31 +12,17 @@ interface LeaderboardScreenProps {
 export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({ user, onOpenGasModal }) => {
   const [leaderboard, setLeaderboard] = useState<LeaderboardUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   const fetchLeaderboard = async () => {
-    setLoading(true);
-    const gasData = await GoogleSheetsService.fetchLeaderboardFromSheet();
-    if (gasData && gasData.length > 0) {
-      let list = gasData.map((item) => {
-        const isMe = item.id === user.id || 
-                     (item.name && item.name.toLowerCase() === (user.fullName || '').toLowerCase());
-        return {
-          ...item,
-          isCurrentUser: isMe
-        };
-      });
-
-      list.sort((a, b) => b.xp - a.xp);
-      list = list.map((item, index) => ({
-        ...item,
-        rank: index + 1
-      }));
-
-      setLeaderboard(list);
-    } else {
-      setLeaderboard([]);
-    }
-    setLoading(false);
+    setLoading(true); setError(false);
+    try {
+      const ranks = await LeaderboardService.fetchLeaderboard();
+      setLeaderboard(ranks.map(row => ({ ...row, isCurrentUser: row.id === user.id,
+        name: row.id === user.id ? user.fullName : row.name })));
+    } catch {
+      setError(true); setLeaderboard([]);
+    } finally { setLoading(false); }
   };
 
   useEffect(() => {
@@ -57,7 +43,7 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({ user, onOp
             <span>Bảng Vàng Thi Đua</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black drop-shadow-xs">Top Học Sinh Xuất Sắc 🏆</h2>
-          <p className="text-xs text-amber-100 font-medium max-w-md">Đồng bộ trực tiếp dữ liệu theo thời gian thực từ Google Sheets.</p>
+          <p className="text-xs text-amber-100 font-medium max-w-md">Xếp hạng theo XP trên Firebase. Tên các học sinh khác được hiển thị bằng mã Octar để bảo vệ riêng tư.</p>
         </div>
 
         <button
@@ -133,6 +119,8 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({ user, onOp
           <span>🏅 Xếp Hạng Học Sinh</span>
         </h3>
 
+        {error && <p role="alert" className="text-rose-700 text-sm">Không tải được bảng xếp hạng. Hãy thử tải lại.</p>}
+        {!loading && !error && leaderboard.length === 0 && <p className="text-slate-500 text-sm">Chưa có dữ liệu xếp hạng.</p>}
         {remaining.map((st, idx) => (
           <div
             key={st.id || idx}
@@ -165,16 +153,6 @@ export const LeaderboardScreen: React.FC<LeaderboardScreenProps> = ({ user, onOp
           </div>
         ))}
 
-        {/* Configure Sheets Banner */}
-        <div className="pt-4 text-center">
-          <button
-            onClick={() => { sounds.playClick(); onOpenGasModal(); }}
-            className="inline-flex items-center gap-2 text-xs font-extrabold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-4 py-2 rounded-2xl border border-indigo-200"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Kết nối Google Sheets để xem điểm thực tế cả lớp</span>
-          </button>
-        </div>
       </div>
 
     </div>

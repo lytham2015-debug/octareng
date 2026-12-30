@@ -1,4 +1,4 @@
-const CACHE_NAME = 'octareng-v3';
+const CACHE_NAME = 'octareng-firebase-test-v1';
 const STATIC_ASSETS = ['/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -62,6 +62,7 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  if (new URL(event.request.url).origin !== self.location.origin) return;
   
   // Never intercept API routes
   if (event.request.url.includes('/api/')) return;

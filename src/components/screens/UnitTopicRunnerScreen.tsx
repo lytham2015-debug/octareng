@@ -1,6 +1,8 @@
+import { getGS8Scope, OFFICIAL_TEXTBOOK_URL } from '../../data/globalSuccess8Scope';
 import React, { useState, useRef, useEffect } from 'react';
 import { UnitTopicComprehensive, UserProfile, UnitTopicProgress } from '../../types';
 import { UserService } from '../../services/UserService';
+import { elapsedSeconds, sectionAnswers, writingEvidence } from '../../services/LearningAttempt';
 import { AIService } from '../../services/AIService';
 import { sounds } from '../../utils/soundEffects';
 import { fireCoinsBurst, fireLuckyStarsBurst } from '../../utils/confetti';
@@ -57,6 +59,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
     UserService.getUnitTopicProgress(unit.id)
   );
 
+  const curriculum = getGS8Scope(unit.id);
   // Dynamic Unit Data state: generates fresh questions capped at max 10 questions per section
   const [activeUnit, setActiveUnit] = useState<UnitTopicComprehensive>(() => {
     const raw = generateDynamicUnitData(unit, user?.id);
@@ -97,6 +100,12 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
 
   // Guard to prevent multiple reward additions for the same attempt
   const submittedSectionAttemptsRef = useRef<Record<string, boolean>>({});
+  const sectionStarted = useRef<Record<string, number>>({});
+  const writingInFlight = useRef(false);
+  useEffect(() => {
+    if (currentTab !== 'overview' && !sectionStarted.current[currentTab]) sectionStarted.current[currentTab] = Date.now();
+  }, [currentTab]);
+  const sectionDuration = (section: string) => elapsedSeconds(sectionStarted.current[section] || Date.now());
 
   const triggerTenQuestionsCelebration = (sectionTitle: string) => {
     sounds.playCelebrationFanfare();
@@ -188,6 +197,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
   const handleRegenerateVocab = () => {
     sounds.playClick();
     submittedSectionAttemptsRef.current['vocabulary'] = false;
+    sectionStarted.current['vocabulary'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'vocabulary', user?.id);
     if (res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -208,6 +218,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
   const handleRegenerateGrammar = () => {
     sounds.playClick();
     submittedSectionAttemptsRef.current['grammar'] = false;
+    sectionStarted.current['grammar'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'grammar', user?.id);
     if (res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -227,6 +238,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
   const handleRegenerateReading = () => {
     sounds.playClick();
     submittedSectionAttemptsRef.current['reading'] = false;
+    sectionStarted.current['reading'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'reading', user?.id);
     if (res.readingPassage && res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -250,6 +262,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
     sounds.playClick();
     stopDialogueAudio();
     submittedSectionAttemptsRef.current['listening'] = false;
+    sectionStarted.current['listening'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'listening', user?.id);
     if (res.listeningDialogue && res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -272,6 +285,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
   const handleRegenerateSentence = () => {
     sounds.playClick();
     submittedSectionAttemptsRef.current['sentence'] = false;
+    sectionStarted.current['sentence'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'sentence', user?.id);
     if (res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -291,6 +305,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
   const restartMiniGame = () => {
     sounds.playClick();
     submittedSectionAttemptsRef.current['game'] = false;
+    sectionStarted.current['game'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'game', user?.id);
     if (res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -315,6 +330,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
     sounds.playClick();
     stopDialogueAudio();
     submittedSectionAttemptsRef.current = {};
+    sectionStarted.current = { [currentTab]: Date.now() };
     const raw = generateDynamicUnitData(unit, user?.id);
     setActiveUnit({
       ...raw,
@@ -405,7 +421,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Từ vựng (Vocabulary)',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('vocabulary'), answers: sectionAnswers(questions, vocabQuizAnswers) }
     );
 
     setUnitProgress(result.progress);
@@ -459,7 +476,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Ngữ pháp (Grammar)',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('grammar'), answers: sectionAnswers(questions, grammarQuizAnswers, grammarOrderWordsMap) }
     );
 
     setUnitProgress(result.progress);
@@ -502,7 +520,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Đọc hiểu (Reading Comprehension)',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('reading'), answers: sectionAnswers(questions, readingAnswers) }
     );
 
     setUnitProgress(result.progress);
@@ -605,7 +624,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Bài nghe hội thoại (Listening)',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('listening'), answers: sectionAnswers(questions, listeningAnswers) }
     );
 
     setUnitProgress(result.progress);
@@ -659,7 +679,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Hoàn thành câu (Sentence Completion)',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('sentence'), answers: sectionAnswers(questions, sentenceAnswers, sentenceOrderWordsMap) }
     );
 
     setUnitProgress(result.progress);
@@ -668,12 +689,15 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
 
   // Section 5: Submit Writing via AI Teacher
   const handleEvaluateWriting = async () => {
+    if (writingInFlight.current) return;
     const trimmedEssay = writingEssay.trim();
     if (!trimmedEssay) {
       alert('Vui lòng nhập bài viết tiếng Anh của em để AI Teacher chấm điểm và nhận xét nhé!');
       return;
     }
 
+    writingInFlight.current = true;
+    const durationSeconds = sectionDuration('writing');
     sounds.playClick();
     setIsEvaluatingWriting(true);
     setEvaluatingStep(0);
@@ -697,6 +721,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
         }
       );
 
+      if (UserService.getUser().id !== user.id) return;
       clearInterval(stepInterval);
       const computedScore = typeof evaluation.score === 'number' 
         ? Math.min(100, Math.max(0, Math.round(evaluation.score))) 
@@ -741,7 +766,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
         'Luyện viết (Writing)',
         computedScore,
         xpEarned,
-        coinsEarned
+        coinsEarned,
+        { durationSeconds, answers: [], writing: writingEvidence(activeUnit.writingSection.prompt, trimmedEssay, evaluation) }
       );
 
       setUnitProgress(result.progress);
@@ -752,6 +778,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
         writingFeedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }, 150);
     } catch (e) {
+      if (UserService.getUser().id !== user.id) return;
       clearInterval(stepInterval);
       sounds.playClick();
       // Direct heuristic assessment in case of unexpected network failure
@@ -759,7 +786,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       const target = activeUnit.writingSection.targetWords || 50;
       const fallbackScore = Math.min(90, Math.max(50, Math.round((words / target) * 40) + 45));
       setWritingScore(fallbackScore);
-      setWritingFeedback(`Bài viết của em đã thể hiện được ý tưởng chính về chủ đề "${activeUnit.writingSection.prompt}". Hãy chú ý kiểm tra lại chia động từ và cấu trúc câu để đạt điểm cao hơn nhé!`);
+      const fallbackFeedback = `Bài viết của em đã thể hiện được ý tưởng chính về chủ đề "${activeUnit.writingSection.prompt}". Hãy chú ý kiểm tra lại chia động từ và cấu trúc câu để đạt điểm cao hơn nhé!`;
+      setWritingFeedback(fallbackFeedback);
 
       const result = UserService.recordUnitTopicSectionCompletion(
         unit.id,
@@ -768,7 +796,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
         'Luyện viết (Writing)',
         fallbackScore,
         Math.round(fallbackScore * 0.4) + 5,
-        5
+        5,
+        { durationSeconds, answers: [], writing: writingEvidence(activeUnit.writingSection.prompt, trimmedEssay, { feedback: fallbackFeedback, isFallback: true }) }
       );
       setUnitProgress(result.progress);
       onUserUpdate(result.user);
@@ -777,6 +806,9 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
         writingFeedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }, 150);
     } finally {
+      clearInterval(stepInterval);
+      writingInFlight.current = false;
+      sectionStarted.current.writing = Date.now();
       setIsEvaluatingWriting(false);
     }
   };
@@ -819,7 +851,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Mini-game Trò chơi',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('game'), answers: sectionAnswers(questions, answersToUse) }
     );
 
     setUnitProgress(result.progress);
@@ -959,7 +992,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                     </div>
                     <div className="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full text-xs font-black">
                       <Shuffle className="w-3 h-3 text-emerald-600" />
-                      <span>Đề thi tự động làm mới mỗi lần học</span>
+                      <span>Ôn tập theo chủ điểm Global Success 8</span>
                     </div>
                   </div>
                   <h3 className="text-xl font-black text-slate-900">
@@ -975,7 +1008,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                       title="Làm mới hoàn toàn tất cả câu hỏi trong Unit"
                     >
                       <RefreshCw className="w-3.5 h-3.5 text-pink-600" />
-                      <span>🔄 Tạo mới toàn bộ câu hỏi (Ngẫu nhiên SGK 8)</span>
+                      <span>🔄 Trộn lại bài luyện tập</span>
                     </button>
                   </div>
                 </div>
@@ -990,6 +1023,20 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   </div>
                 </div>
               </div>
+
+              {curriculum && (
+                <div className="bg-white border-2 border-pink-100 rounded-2xl p-4 space-y-2 text-sm text-slate-700">
+                  <h4 className="font-black text-pink-700">Trọng tâm Global Success 8</h4>
+                  <p><strong>Ngữ pháp:</strong> {curriculum.focus}</p>
+                  <p><strong>Phát âm:</strong> {curriculum.pronunciation} ({curriculum.pronunciationExamples})</p>
+                  <p><strong>Luyện nói:</strong> {curriculum.speaking}</p>
+                  <p><strong>Đọc:</strong> {curriculum.reading}</p>
+                  <p><strong>Nghe:</strong> {curriculum.listening}</p>
+                  <p className="text-xs text-slate-500">Học liệu luyện tập tự biên soạn, bám chủ điểm SGK; không phải bản sao sách giáo khoa.</p>
+                  <a href={OFFICIAL_TEXTBOOK_URL} target="_blank" rel="noopener noreferrer" className="inline-block text-pink-700 underline font-bold">Xem SGK chính thức của NXB Giáo dục Việt Nam</a>
+                </div>
+              )}
+
 
               {/* 6 Sections Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1055,7 +1102,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                     title="Đổi bộ 10 từ vựng và 10 câu hỏi trắc nghiệm ngẫu nhiên mới"
                   >
                     <RefreshCw className="w-3.5 h-3.5 text-pink-600" />
-                    <span>🔄 Đổi 10 câu hỏi & từ mới</span>
+                    <span>🔄 Trộn 10 câu hỏi & từ</span>
                   </button>
                   <button
                     onClick={() => {
@@ -1081,7 +1128,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   <div className="bg-gradient-to-r from-pink-50 to-rose-50 rounded-3xl p-6 border-2 border-pink-200 text-center relative">
                     <div className="max-w-lg mx-auto space-y-3">
                       <span className="text-[11px] font-black uppercase text-pink-600 bg-white px-3 py-1 rounded-full border border-pink-200">
-                        Từ {vocabIndex + 1} / {words.length} • {currentWord.partOfSpeech}
+                        Từ {vocabIndex + 1} / {words.length} {currentWord.partOfSpeech ? "• " + currentWord.partOfSpeech : ""}
                       </span>
                       <div className="flex items-center justify-center gap-3">
                         <h2 className="text-3xl sm:text-4xl font-black text-slate-900">
@@ -1097,10 +1144,10 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                       <p className="text-sm font-bold text-slate-500">{currentWord.phonetic}</p>
                       <div className="bg-white rounded-2xl p-4 border border-pink-100 shadow-xs space-y-2">
                         <p className="text-base font-black text-pink-700">{currentWord.meaning}</p>
-                        <div className="text-xs sm:text-sm text-slate-600 font-semibold space-y-1 text-left border-t border-slate-100 pt-2">
-                          <p>✨ <strong>EN:</strong> {currentWord.exampleEn}</p>
-                          <p className="text-slate-500">🇻🇳 <strong>VI:</strong> {currentWord.exampleVi}</p>
-                        </div>
+                        {currentWord.exampleEn && <div className="text-xs sm:text-sm text-slate-600 font-semibold space-y-1 text-left border-t border-slate-100 pt-2">
+                          {currentWord.exampleEn && <p>✨ <strong>EN:</strong> {currentWord.exampleEn}</p>}
+                          {currentWord.exampleVi && <p className="text-slate-500">🇻🇳 <strong>VI:</strong> {currentWord.exampleVi}</p>}
+                        </div>}
                       </div>
                     </div>
 
@@ -1210,7 +1257,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                         className="px-3.5 py-2 bg-white hover:bg-pink-50 text-pink-700 border border-pink-300 rounded-xl text-xs font-black flex items-center gap-1 shadow-2xs cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-pink-600" />
-                        <span>Làm lại (10 câu mới)</span>
+                        <span>Làm lại</span>
                       </button>
                       <button
                         onClick={() => {
@@ -1245,7 +1292,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   title="Đổi bộ 10 câu hỏi ngữ pháp ngẫu nhiên mới"
                 >
                   <RefreshCw className="w-3.5 h-3.5 text-purple-600" />
-                  <span>🔄 Đổi 10 câu hỏi mới</span>
+                  <span>🔄 Trộn 10 câu hỏi</span>
                 </button>
               </div>
 
@@ -1460,7 +1507,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                         className="px-3.5 py-2 bg-white hover:bg-purple-50 text-purple-700 border border-purple-300 rounded-xl text-xs font-black flex items-center gap-1 shadow-2xs cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-purple-600" />
-                        <span>Làm lại (10 câu mới)</span>
+                        <span>Làm lại</span>
                       </button>
                       <button
                         onClick={() => {
@@ -1493,10 +1540,10 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   <button
                     onClick={handleRegenerateReading}
                     className="px-3 py-1.5 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-                    title="Đổi bài đọc và bộ 10 câu hỏi đọc hiểu mới"
+                    title="Làm lại bài đọc và trộn đáp án"
                   >
                     <RefreshCw className="w-3.5 h-3.5 text-blue-600" />
-                    <span>🔄 Đổi bài đọc & 10 câu mới</span>
+                    <span>🔄 Làm lại bài đọc</span>
                   </button>
                   <button
                     onClick={() => speakText(activeUnit.readingSection.passageEn)}
@@ -1535,7 +1582,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                     <span>📝</span> Câu hỏi đọc hiểu (100 điểm)
                   </h4>
                   <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-                    🎲 Bộ câu hỏi ngẫu nhiên ({activeUnit.readingSection.questions.length} câu)
+                    🎲 Câu hỏi luyện tập ({activeUnit.readingSection.questions.length} câu)
                   </span>
                 </div>
 
@@ -1607,7 +1654,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                         className="px-3.5 py-2 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-xl text-xs font-black flex items-center gap-1 shadow-2xs cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Làm lại (10 câu mới)</span>
+                        <span>Làm lại</span>
                       </button>
                       <button
                         onClick={() => {
@@ -1642,10 +1689,10 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   <button
                     onClick={handleRegenerateListening}
                     className="px-3 py-2 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-                    title="Đổi đoạn hội thoại và bộ 10 câu hỏi nghe mới"
+                    title="Nghe lại và trộn đáp án"
                   >
                     <RefreshCw className="w-3.5 h-3.5 text-rose-600" />
-                    <span>🔄 Đổi bài nghe & 10 câu mới</span>
+                    <span>🔄 Nghe lại & làm bài</span>
                   </button>
 
                   {!isPlayingAllDialogue ? (
@@ -1765,7 +1812,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                     <span>📝</span> Câu hỏi trắc nghiệm A/B/C/D sau bài nghe (100 điểm)
                   </h4>
                   <span className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
-                    🎲 Bộ câu hỏi ngẫu nhiên ({(activeUnit.listeningSection?.questions || []).length} câu)
+                    🎲 Câu hỏi luyện tập ({(activeUnit.listeningSection?.questions || []).length} câu)
                   </span>
                 </div>
 
@@ -1872,7 +1919,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                         className="px-3.5 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 rounded-xl text-xs font-black flex items-center gap-1 shadow-2xs cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-rose-600" />
-                        <span>Làm lại (10 câu mới)</span>
+                        <span>Làm lại</span>
                       </button>
                       <button
                         onClick={() => {
@@ -1908,7 +1955,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   title="Đổi bộ 10 câu hỏi hoàn thành câu ngẫu nhiên mới"
                 >
                   <RefreshCw className="w-3.5 h-3.5 text-emerald-700" />
-                  <span>🔄 Đổi 10 câu hỏi mới</span>
+                  <span>🔄 Trộn 10 câu hỏi</span>
                 </button>
               </div>
 
@@ -2094,7 +2141,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                         className="px-3.5 py-2 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 rounded-xl text-xs font-black flex items-center gap-1 shadow-2xs cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Làm lại (10 câu mới)</span>
+                        <span>Làm lại</span>
                       </button>
                       <button
                         onClick={() => {
@@ -2123,12 +2170,12 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   </h3>
                   <p className="text-xs text-slate-500 font-bold">AI Teacher chấm điểm trực tiếp, nhận xét ngữ pháp và góp ý bài viết (100 điểm)</p>
                 </div>
-                <button
+                {activeUnit.writingSection.sampleEssay && <button
                   onClick={() => setShowSampleEssay(!showSampleEssay)}
                   className="px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl text-xs font-black transition-all cursor-pointer"
                 >
                   {showSampleEssay ? 'Ẩn bài mẫu ✨' : 'Xem bài mẫu ✨'}
-                </button>
+                </button>}
               </div>
 
               {/* Prompt Card */}
@@ -2139,6 +2186,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   <p className="text-xs text-slate-600 font-semibold">{activeUnit.writingSection.promptVi}</p>
                 </div>
 
+                <p className="text-sm text-amber-900"><strong>Hướng dẫn:</strong> {activeUnit.writingSection.guide}</p>
                 {/* Suggestions Pills */}
                 <div className="border-t border-amber-200/80 pt-3 space-y-2">
                   <p className="text-xs font-bold text-amber-900">💡 Từ vựng & Cấu trúc gợi ý:</p>
@@ -2152,7 +2200,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                 </div>
 
                 {/* Sample Essay */}
-                {showSampleEssay && (
+                {showSampleEssay && activeUnit.writingSection.sampleEssay && (
                   <div className="bg-white rounded-2xl p-4 border border-amber-200 text-xs sm:text-sm text-slate-700 font-semibold leading-relaxed space-y-1">
                     <p className="font-black text-amber-800">📖 Bài viết mẫu tham khảo:</p>
                     <p>{activeUnit.writingSection.sampleEssay}</p>
@@ -2169,8 +2217,10 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   </span>
                 </div>
 
+                <p className="text-xs text-slate-500">Bài viết và kết quả nhận xét sẽ được lưu vào tài khoản học tập khi nộp. Không nhập thông tin cá nhân không cần thiết.</p>
                 <textarea
                   rows={5}
+                  maxLength={12000}
                   value={writingEssay}
                   onChange={(e) => setWritingEssay(e.target.value)}
                   placeholder="In my leisure time, I really enjoy..."

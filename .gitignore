@@ -6,3 +6,10 @@ coverage/
 *.log
 .env*
 !.env.example
+
+.firebase-test-data/
+.firebase/
+# Migration input is private. Keep all student exports outside the repo.
+*.csv
+*service-account*.json
+.firebase-test-data/

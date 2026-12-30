@@ -94,6 +94,7 @@ export class AIService {
     improvements?: string;
     correctedText?: string;
     suggestions?: string[];
+    isFallback?: boolean;
   }> {
     const user = UserService.getUser();
     try {
@@ -144,6 +145,7 @@ export class AIService {
         const sampleWords = knownWordsFound.slice(0, 4).join(', ');
 
         return {
+          isFallback: true,
           score: 20,
           feedback: `Bài làm của em chưa đạt yêu cầu vì mới chỉ là các từ đơn lẻ xếp cạnh nhau ('${text}'), chưa tạo thành câu hoàn chỉnh có nghĩa để diễn đạt chủ đề Unit ${unitNum}.`,
           strengths: sampleWords ? `Em đã biết và gõ được một số từ tiếng Anh cơ bản: ${sampleWords}.` : "Đã có cố gắng nhập từ tiếng Anh.",
@@ -246,6 +248,7 @@ export class AIService {
         : `Bài viết rất tốt! Em đã sử dụng đúng từ vựng và cấu trúc ngữ pháp trọng tâm của Unit ${unitNum}.`;
 
       return {
+        isFallback: true,
         score,
         feedback,
         strengths: strengthsStr,

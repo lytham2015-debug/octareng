@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { UserProfile } from '../../types';
 import { UserService } from '../../services/UserService';
-import { GoogleSheetsService } from '../../services/GoogleSheetsService';
+import { isEmulator } from '../../services/FirebaseService';
 import { OctarMascot } from '../common/OctarMascot';
 import { Award, Flame, Coins, Heart, FileSpreadsheet, LogOut, CheckCircle2, User, RefreshCw } from 'lucide-react';
 import { sounds } from '../../utils/soundEffects';
@@ -23,7 +23,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 }) => {
   const [syncing, setSyncing] = useState(false);
   const [syncSuccess, setSyncSuccess] = useState(false);
-  const gasUrl = GoogleSheetsService.getGasUrl();
+
 
   const AVATARS = ['🐙', '🚀', '🦁', '🦊', '🐼', '🦉', '🐯', '🦄'];
 
@@ -38,7 +38,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     setSyncing(true);
     setSyncSuccess(false);
 
-    const success = await GoogleSheetsService.syncStudentToSheet(user);
+    const success = await UserService.saveUser(UserService.getUser());
     setSyncing(false);
 
     if (success) {
@@ -46,7 +46,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       sounds.playCorrect();
       setTimeout(() => setSyncSuccess(false), 3000);
     } else {
-      alert('Chưa kết nối được Google Sheets. Bạn hãy kiểm tra lại URL trong phần Cấu hình Sheets nhé!');
+      alert('Chưa đồng bộ được Firebase. Kiểm tra mạng hoặc Emulator rồi thử lại.');
     }
   };
 
@@ -370,19 +370,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <FileSpreadsheet className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="font-black text-slate-900 text-sm sm:text-base">Trạng Thái Google Sheets</h3>
+              <h3 className="font-black text-slate-900 text-sm sm:text-base">Lưu tiến độ Firebase</h3>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
-                {gasUrl ? 'Đã liên kết với Google Apps Script' : 'Chưa cấu hình URL Google Sheets'}
+                {isEmulator ? 'Dữ liệu thử nghiệm local' : 'Dữ liệu Firebase Cloud Test'}
               </p>
             </div>
           </div>
 
-          <button
-            onClick={() => { sounds.playClick(); onOpenGasModal(); }}
-            className="text-xs font-black text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-2 rounded-xl border border-indigo-200 shadow-xs transition-colors shrink-0"
-          >
-            Cấu hình
-          </button>
         </div>
 
         <div className="pt-2">
@@ -392,7 +386,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm py-3.5 rounded-2xl shadow-md border-b-4 border-emerald-800 active:translate-y-1 transition-all flex items-center justify-center gap-2"
           >
             {syncing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-            <span>{syncing ? 'Đang đồng bộ dữ liệu...' : syncSuccess ? 'Đồng bộ Google Sheets Thành Công! ✓' : 'Đồng Bộ Ngay Lên Google Sheets'}</span>
+            <span>{syncing ? 'Đang đồng bộ dữ liệu...' : syncSuccess ? 'Đồng bộ Firebase thành công! ✓' : 'Đồng bộ tiến độ ngay'}</span>
           </button>
         </div>
       </div>
@@ -416,7 +410,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <button
             onClick={() => {
               sounds.playClick();
-              UserService.logout();
               if (onLogout) onLogout();
             }}
             className="flex-1 sm:flex-initial flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-black text-xs px-4 py-2.5 rounded-2xl border border-rose-200 transition-colors"

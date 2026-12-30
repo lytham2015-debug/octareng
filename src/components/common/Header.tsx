@@ -158,20 +158,6 @@ export const Header: React.FC<HeaderProps> = ({
             <span>Lv.{user.level}</span>
           </div>
 
-          {/* Google Sheets Sync Button */}
-          <button
-            onClick={() => { sounds.playClick(); onOpenGasModal(); }}
-            title={gasUrl ? "Đã kết nối Google Sheets" : "Chưa kết nối Google Sheets"}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl font-black text-xs border transition-all hover:scale-105 active:scale-95 shadow-xs ${
-              gasUrl 
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100' 
-                : 'bg-pink-50 text-pink-700 border-pink-200 hover:bg-pink-100'
-            }`}
-          >
-            <FileSpreadsheet className={`w-4 h-4 shrink-0 ${gasUrl ? 'text-emerald-600' : 'text-pink-500'}`} />
-            <span className="hidden lg:inline">{gasUrl ? 'Sheets OK' : 'Sheets'}</span>
-          </button>
-
           {/* PWA Install Button */}
           {!isPwaInstalled && (
             <button

@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Lesson, Unit, Question, UserProfile } from '../../types';
 import { UserService } from '../../services/UserService';
+import { answerEvidence, elapsedSeconds, type AnswerEvidence } from '../../services/LearningAttempt';
+import { analyzeSpeechDiff } from '../../utils/phoneticGuide';
 import { sounds } from '../../utils/soundEffects';
 import { triggerConfetti } from '../../utils/confetti';
 import { OctarMascot } from '../common/OctarMascot';
@@ -31,6 +33,9 @@ export const LessonRunnerScreen: React.FC<LessonRunnerScreenProps> = ({
   const [isAnswered, setIsAnswered] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [score, setScore] = useState(0);
+  const startedAt = useRef(Date.now());
+  const evidence = useRef<AnswerEvidence[]>([]);
+  const submitted = useRef(false);
   const [bossHp, setBossHp] = useState(lesson.bossHp || 100);
 
   // Speech Recognition state
@@ -104,7 +109,8 @@ export const LessonRunnerScreen: React.FC<LessonRunnerScreenProps> = ({
 
   // Check Multiple Choice / Sentence Order answer
   const handleCheckAnswer = async () => {
-    if (!currentQuestion || isAnswered) return;
+    if (!currentQuestion || isAnswered || evidence.current[questionIdx]) return;
+    if (currentQuestion.type === 'SPEAKING' && !speechEvaluation) return;
 
     if (user.hearts <= 0) {
       onOpenHeartModal();
@@ -123,6 +129,10 @@ export const LessonRunnerScreen: React.FC<LessonRunnerScreenProps> = ({
       correct = (speechEvaluation?.score || 0) >= 70;
     }
 
+    const actualAnswer = currentQuestion.type === 'SENTENCE_BUILDING' ? userOrderedWords.join(' ').trim()
+      : currentQuestion.type === 'SPEAKING' ? spokenText : selectedAnswer;
+    evidence.current[questionIdx] = answerEvidence(currentQuestion, actualAnswer, correct,
+      currentQuestion.type === 'SPEAKING' ? speechEvaluation?.feedback : undefined);
     setIsAnswered(true);
     setIsCorrect(correct);
 
@@ -139,6 +149,7 @@ export const LessonRunnerScreen: React.FC<LessonRunnerScreenProps> = ({
   };
 
   const handleNextQuestion = () => {
+    if (!evidence.current[questionIdx] || submitted.current) return;
     sounds.playClick();
     setSelectedAnswer(null);
     setUserOrderedWords([]);
@@ -151,11 +162,13 @@ export const LessonRunnerScreen: React.FC<LessonRunnerScreenProps> = ({
       setQuestionIdx(prev => prev + 1);
     } else {
       // Lesson Complete
+      submitted.current = true;
       setCurrentStep('RESULT');
       sounds.playLevelUp();
       triggerConfetti();
 
-      const finalScore = Math.min(100, score + (isCorrect ? Math.round(100 / Math.max(1, questions.length)) : 0));
+      const finalScore = Math.round(evidence.current.filter(item => item.correct).length / Math.max(1, questions.length) * 100);
+      setScore(finalScore);
       const { user: updatedUser } = UserService.recordLessonCompletion(
         lesson.id,
         lesson.titleVi,
@@ -164,7 +177,8 @@ export const LessonRunnerScreen: React.FC<LessonRunnerScreenProps> = ({
         finalScore,
         lesson.xpReward,
         lesson.coinReward,
-        lesson.type
+        lesson.type,
+        { durationSeconds: elapsedSeconds(startedAt.current), answers: evidence.current }
       );
       onComplete(updatedUser);
     }
@@ -174,9 +188,7 @@ export const LessonRunnerScreen: React.FC<LessonRunnerScreenProps> = ({
   const toggleListening = () => {
     sounds.playClick();
     if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-      alert('Trình duyệt của bạn chưa hỗ trợ thu âm nhận diện giọng nói. Bạn vẫn có thể hoàn thành bài tập nói nhé!');
-      setSpokenText(currentQuestion?.content || 'Hello world');
-      evaluateSpeech(currentQuestion?.content || 'Hello world');
+      alert('Trình duyệt chưa hỗ trợ nhận diện giọng nói. Hãy thử Chrome để nộp bài nói thực tế.');
       return;
     }
 
@@ -213,14 +225,12 @@ export const LessonRunnerScreen: React.FC<LessonRunnerScreenProps> = ({
           userSpokenText: transcript
         })
       });
+      if (!response.ok) throw new Error('Speech evaluation failed');
       const data = await response.json();
       setSpeechEvaluation(data);
     } catch (e) {
-      setSpeechEvaluation({
-        score: 85,
-        feedback: "Octar khen bạn phát âm rất tự tin! 🌟",
-        details: { accuracy: 85, fluency: 85, completeness: 85 }
-      });
+      const diff = analyzeSpeechDiff(currentQuestion?.content || '', transcript);
+      setSpeechEvaluation({ ...diff, feedback: '[Đánh giá dự phòng] ' + diff.feedback });
     }
   };
 
@@ -313,7 +323,7 @@ export const LessonRunnerScreen: React.FC<LessonRunnerScreenProps> = ({
             )}
 
             <button
-              onClick={() => { sounds.playClick(); setCurrentStep('PRACTICE'); }}
+              onClick={() => { sounds.playClick(); startedAt.current = Date.now(); setCurrentStep('PRACTICE'); }}
               className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-base py-3.5 px-6 rounded-2xl shadow-lg border-b-4 border-indigo-800 active:translate-y-1 transition-all flex items-center justify-center gap-2"
             >
               <span>Bắt đầu Luyện Tập</span>
@@ -492,7 +502,7 @@ export const LessonRunnerScreen: React.FC<LessonRunnerScreenProps> = ({
             {!isAnswered ? (
               <button
                 onClick={handleCheckAnswer}
-                disabled={!selectedAnswer && userOrderedWords.length === 0 && !spokenText}
+                disabled={currentQuestion?.type === 'SPEAKING' ? !spokenText || !speechEvaluation : !selectedAnswer && userOrderedWords.length === 0}
                 className="w-full sm:w-auto ml-auto bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:border-slate-400 text-white font-extrabold text-sm py-3.5 px-8 rounded-2xl shadow-lg border-b-4 border-emerald-800 active:translate-y-1 transition-all"
               >
                 Kiểm Tra

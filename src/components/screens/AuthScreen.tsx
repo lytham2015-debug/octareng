@@ -57,6 +57,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <LoginScreen
             onSuccess={handleSuccess}
             onBack={() => setView('WELCOME')}
+            onRegister={() => setView('REGISTER')}
           />
         )}
 
