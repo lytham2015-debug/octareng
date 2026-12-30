@@ -1,0 +1,288 @@
+@import "tailwindcss";
+
+@keyframes trophyZoomIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.75) translateY(20px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.05) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes trophyRadiance {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.15) rotate(180deg);
+    opacity: 1;
+  }
+}
+
+@keyframes trophyShine {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes floatStar1 {
+  0% {
+    transform: translate(0, 0) scale(0.6) rotate(0deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-30px, -70px) scale(1.1) rotate(45deg);
+    opacity: 0;
+  }
+}
+
+@keyframes floatStar2 {
+  0% {
+    transform: translate(0, 0) scale(0.5) rotate(0deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(35px, -80px) scale(1.2) rotate(-40deg);
+    opacity: 0;
+  }
+}
+
+@keyframes floatStar3 {
+  0% {
+    transform: translate(0, 0) scale(0.7) rotate(0deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-15px, -95px) scale(1) rotate(70deg);
+    opacity: 0;
+  }
+}
+
+@keyframes floatStar4 {
+  0% {
+    transform: translate(0, 0) scale(0.4) rotate(0deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(20px, -60px) scale(1) rotate(-60deg);
+    opacity: 0;
+  }
+}
+
+.animate-trophy-zoom {
+  animation: trophyZoomIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-trophy-radiance {
+  animation: trophyRadiance 8s linear infinite;
+}
+
+.animate-trophy-shine {
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.8) 50%, rgba(255,255,255,0) 100%);
+  background-size: 200% 100%;
+  animation: trophyShine 3s infinite;
+}
+
+.animate-star-1 {
+  animation: floatStar1 2.2s ease-out infinite;
+}
+.animate-star-2 {
+  animation: floatStar2 2.6s ease-out infinite 0.4s;
+}
+.animate-star-3 {
+  animation: floatStar3 2.4s ease-out infinite 0.8s;
+}
+.animate-star-4 {
+  animation: floatStar4 2.8s ease-out infinite 1.2s;
+}
+
+@keyframes heartPopZoom {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) translateY(20px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.1) translateY(-6px);
+  }
+  80% {
+    transform: scale(0.96) translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes heartBeatBounce {
+  0%, 100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.14);
+  }
+  30% {
+    transform: scale(1.02);
+  }
+  45% {
+    transform: scale(1.18);
+  }
+  60% {
+    transform: scale(1);
+  }
+}
+
+@keyframes heartGlowPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.95;
+  }
+}
+
+.animate-heart-pop {
+  animation: heartPopZoom 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+.animate-heart-beat {
+  animation: heartBeatBounce 1.8s ease-in-out infinite;
+}
+
+.animate-heart-glow {
+  animation: heartGlowPulse 2.5s ease-in-out infinite;
+}
+
+@keyframes badgePopZoom {
+  0% {
+    opacity: 0;
+    transform: scale(0.65) rotate(-12deg) translateY(18px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08) rotate(4deg) translateY(-4px);
+  }
+  80% {
+    transform: scale(0.98) rotate(-2deg) translateY(1px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg) translateY(0);
+  }
+}
+
+@keyframes badgeSwayRotate {
+  0%, 100% {
+    transform: rotate(-3deg) scale(1);
+  }
+  50% {
+    transform: rotate(3deg) scale(1.04);
+  }
+}
+
+@keyframes badgeRadianceAura {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.2) rotate(180deg);
+    opacity: 0.95;
+  }
+}
+
+.animate-badge-pop {
+  animation: badgePopZoom 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-badge-sway {
+  animation: badgeSwayRotate 3s ease-in-out infinite;
+}
+
+.animate-badge-aura {
+  animation: badgeRadianceAura 6s linear infinite;
+}
+
+@keyframes cardShineSweep {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+  }
+  25%, 100% {
+    transform: translateX(250%) skewX(-20deg);
+  }
+}
+
+@keyframes miniStarFloat1 {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.8;
+  }
+  50% {
+    transform: translate(-3px, -5px) scale(1.15);
+    opacity: 1;
+  }
+}
+
+@keyframes miniStarFloat2 {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translate(4px, -4px) scale(1.2);
+    opacity: 1;
+  }
+}
+
+.animate-card-shine {
+  animation: cardShineSweep 5s ease-in-out infinite;
+}
+
+.animate-mini-star-1 {
+  animation: miniStarFloat1 3s ease-in-out infinite;
+}
+
+.animate-mini-star-2 {
+  animation: miniStarFloat2 2.7s ease-in-out infinite 0.8s;
+}
+
+@keyframes slideRightIn {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-right {
+  animation: slideRightIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+

@@ -1,0 +1,10 @@
+{
+  "name": "OctarEng - PHAT TRIEN",
+  "description": "Tạm biệt nỗi sợ Tiếng Anh: Tự tin luyện nói và hành trình chinh phục Tiếng Anh lớp 8",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "short_name": "OctarEng",
+  "name": "OCTARENG – Tạm biệt nỗi sợ Tiếng Anh: Tự tin luyện nói và hành trình chinh phục Tiếng Anh lớp 8",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "192x192 512x512 any",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#ffffff",
+  "theme_color": "#ff3b6f",
+  "display": "standalone",
+  "orientation": "portrait",
+  "description": "OCTARENG – Tạm biệt nỗi sợ Tiếng Anh: Tự tin luyện nói và hành trình chinh phục Tiếng Anh lớp 8. Học chắc nền tảng – Tự tin giao tiếp – Chinh phục tiếng Anh.",
+  "categories": ["education", "productivity"]
+}

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff477e" />
+      <stop offset="50%" stop-color="#ff2a5f" />
+      <stop offset="100%" stop-color="#be123c" />
+    </linearGradient>
+    <linearGradient id="starGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#f59e0b" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.25" />
+    </filter>
+  </defs>
+
+  <!-- Rounded App Icon Background -->
+  <rect width="512" height="512" rx="128" fill="url(#bgGrad)" />
+
+  <!-- Outer Ring Glow -->
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="none" stroke="#ffffff" stroke-width="8" stroke-opacity="0.3" />
+
+  <!-- Cute Octopus Mascot Body -->
+  <g filter="url(#shadow)" transform="translate(0, 10)">
+    <!-- Head -->
+    <ellipse cx="256" cy="220" rx="140" ry="130" fill="#ffffff" />
+    
+    <!-- Eyes -->
+    <ellipse cx="205" cy="210" rx="20" ry="24" fill="#1e293b" />
+    <ellipse cx="307" cy="210" rx="20" ry="24" fill="#1e293b" />
+    
+    <!-- Eye Sparkles -->
+    <circle cx="212" cy="202" r="8" fill="#ffffff" />
+    <circle cx="198" cy="218" r="4" fill="#ffffff" />
+    <circle cx="314" cy="202" r="8" fill="#ffffff" />
+    <circle cx="300" cy="218" r="4" fill="#ffffff" />
+
+    <!-- Cute Blush -->
+    <ellipse cx="170" cy="235" rx="16" ry="10" fill="#f43f5e" opacity="0.6" />
+    <ellipse cx="342" cy="235" rx="16" ry="10" fill="#f43f5e" opacity="0.6" />
+
+    <!-- Smiling Mouth -->
+    <path d="M 232 242 Q 256 268 280 242" fill="none" stroke="#e11d48" stroke-width="8" stroke-linecap="round" />
+
+    <!-- Tentacles -->
+    <path d="M 140 310 C 130 360 170 380 190 360 C 210 340 215 320 225 320" fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round" />
+    <path d="M 220 325 C 220 375 250 385 265 365 C 280 345 280 325 290 325" fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round" />
+    <path d="M 285 320 C 295 365 335 380 350 360 C 365 340 370 315 372 310" fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round" />
+
+    <!-- Graduation/Study Cap / Star Accents -->
+    <path d="M 256 95 L 340 135 L 256 175 L 172 135 Z" fill="#3b82f6" />
+    <rect x="210" y="150" width="92" height="24" rx="6" fill="#1d4ed8" />
+    <circle cx="340" cy="135" r="7" fill="#fbbf24" />
+    <line x1="340" y1="135" x2="355" y2="180" stroke="#fbbf24" stroke-width="5" stroke-linecap="round" />
+  </g>
+
+  <!-- Star Badge -->
+  <g transform="translate(380, 80) scale(0.9)" filter="url(#shadow)">
+    <circle cx="0" cy="0" r="38" fill="url(#starGrad)" stroke="#ffffff" stroke-width="6" />
+    <text x="0" y="12" font-family="Arial, sans-serif" font-weight="900" font-size="34" fill="#78350f" text-anchor="middle">★</text>
+  </g>
+
+  <!-- Bottom Title Banner -->
+  <text x="256" y="460" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="38" fill="#ffffff" text-anchor="middle" letter-spacing="2">OCTARENG</text>
+</svg>
