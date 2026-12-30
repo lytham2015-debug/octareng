@@ -3,8 +3,9 @@ import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInWithPopup } fro
 import { connectFirestoreEmulator, initializeFirestore, doc, getDocFromServer, runTransaction, writeBatch, collection, getDocsFromServer, query, orderBy, limit } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import type { UserProfile, LeaderboardUser } from '../types';
+import type { LearningAttempt } from './LearningAttempt';
 
-const env = import.meta.env;
+const env = (import.meta.env ?? {}) as Partial<ImportMetaEnv>;
 export const isCloudProduction = env.VITE_FIREBASE_MODE === 'cloud';
 export const isEmulator = env.VITE_FIREBASE_MODE !== 'cloud-test' && !isCloudProduction;
 // A missing build configuration must never connect a public web site to localhost.
@@ -60,13 +61,25 @@ export async function loadOrCreateProfile(identity: User, defaults: UserProfile)
   });
 }
 
-export async function persistProfile(profile: UserProfile): Promise<void> {
+export async function persistProfile(profile: UserProfile, attempts: LearningAttempt[] = []): Promise<void> {
   const current = auth.currentUser;
   if (!current || current.uid !== profile.id) throw new Error('Phiên đăng nhập không hợp lệ.');
   const batch = writeBatch(db);
   batch.set(profileRef(current.uid), { ...profile, id: current.uid, email: current.email || '' });
   batch.set(rankRef(current.uid), rankingFields(profile));
+  for (const attempt of attempts) {
+    if (attempt.studentId !== current.uid) throw new Error('Bài làm không thuộc tài khoản hiện tại.');
+    batch.set(doc(db, 'students', current.uid, 'attempts', attempt.id), attempt);
+  }
   await batch.commit();
+}
+
+// Owner-only query, ordered for a future student history / authorized teacher workflow.
+export async function readOwnAttempts(): Promise<LearningAttempt[]> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Vui lòng đăng nhập.');
+  const result = await getDocsFromServer(query(collection(db, 'students', uid, 'attempts'), orderBy('submittedAt', 'desc'), limit(100)));
+  return result.docs.map(entry => entry.data() as LearningAttempt);
 }
 
 export async function readProfile(uid: string): Promise<UserProfile | null> {

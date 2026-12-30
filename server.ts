@@ -1111,7 +1111,7 @@ app.post("/api/ai/evaluate-writing", async (req, res) => {
 
     if (!process.env.GEMINI_API_KEY || !gemini) {
       const heuristicResult = evaluateEssayHeuristically(cleanEssay, cleanPrompt, parsedUnitId, targetWords, suggestedKeywords);
-      return res.json(heuristicResult);
+      return res.json({ ...heuristicResult, isFallback: true });
     }
 
     const systemInstruction = `Bạn là Giáo viên Tiếng Anh THCS giàu kinh nghiệm (chương trình Tiếng Anh 8 Global Success) chấm bài viết Unit ${parsedUnitId} - ${unitSpec.title}.
@@ -1193,7 +1193,7 @@ Hãy đọc toàn bộ bài viết trên, phân tích từ vựng, ngữ pháp, 
     }
 
     const heuristic = evaluateEssayHeuristically(cleanEssay, cleanPrompt, parsedUnitId, targetWords, suggestedKeywords);
-    return res.json(heuristic);
+    return res.json({ ...heuristic, isFallback: true });
   } catch (error: any) {
     console.error("Evaluate Writing Error:", error);
     const cleanEssay = (req.body?.essayText || "").trim();
@@ -1202,7 +1202,7 @@ Hãy đọc toàn bộ bài viết trên, phân tích từ vựng, ngữ pháp, 
     const targetWords = req.body?.targetWords;
     const suggestedKeywords = req.body?.suggestedKeywords;
     const heuristic = evaluateEssayHeuristically(cleanEssay, cleanPrompt, unitId, targetWords, suggestedKeywords);
-    return res.json(heuristic);
+    return res.json({ ...heuristic, isFallback: true });
   }
 });
 

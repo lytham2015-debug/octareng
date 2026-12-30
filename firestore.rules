@@ -11,6 +11,30 @@ service cloud.firestore {
         && request.resource.data.email == request.auth.token.email;
       allow list, delete: if false;
     }
+    match /students/{uid}/attempts/{attemptId} {
+      allow get, list: if owner(uid);
+      allow create: if owner(uid)
+        && existsAfter(/databases/$(database)/documents/students/$(uid))
+        && request.resource.data.keys().hasAll(['schemaVersion','id','studentId','kind','activityId','unitId','title','section','submittedAt','score','durationSeconds','answers'])
+        && request.resource.data.keys().hasOnly(['schemaVersion','id','studentId','kind','activityId','unitId','title','section','submittedAt','score','durationSeconds','answers','writing'])
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.id == attemptId
+        && request.resource.data.studentId == uid
+        && request.resource.data.kind in ['lesson','unit-section','speaking']
+        && request.resource.data.activityId is string && request.resource.data.activityId.size() <= 250
+        && (request.resource.data.unitId == null || request.resource.data.unitId is int)
+        && request.resource.data.title is string && request.resource.data.title.size() <= 500
+        && request.resource.data.section is string && request.resource.data.section.size() <= 80
+        && request.resource.data.submittedAt is string && request.resource.data.submittedAt.size() == 24
+        && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score <= 100
+        && request.resource.data.durationSeconds is int && request.resource.data.durationSeconds >= 0 && request.resource.data.durationSeconds <= 86400
+        && request.resource.data.answers is list && request.resource.data.answers.size() <= 50
+        && (!('writing' in request.resource.data) || (request.resource.data.writing is map
+          && request.resource.data.writing.text is string && request.resource.data.writing.text.size() <= 12000));
+      // Stable attempt ID makes retry safe; submitted work cannot be modified.
+      allow update: if owner(uid) && request.resource.data == resource.data;
+      allow delete: if false;
+    }
     match /leaderboard/{uid} {
       // Authenticated students can read only anonymous ranking metrics.
       allow read: if request.auth != null;

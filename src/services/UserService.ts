@@ -1,6 +1,7 @@
 import { UserProfile, LearningHistoryItem, UserSettings, LessonType, UnitTopicProgress } from '../types';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, updateProfile as updateAuthProfile } from 'firebase/auth';
 import type { User } from 'firebase/auth';
+import type { AttemptDetails, LearningAttempt } from './LearningAttempt';
 import { auth, authError, googleSignIn, loadOrCreateProfile, persistProfile } from './FirebaseService';
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -43,6 +44,9 @@ export class UserService {
   private static generation = 0;
   private static writes: Promise<void> = Promise.resolve();
   private static writeError = false;
+  // Failed writes stay queued for the same signed-in student and are retried with the next save.
+  private static pendingAttempts = new Map<string, LearningAttempt>();
+  private static pendingOwner: string | null = null;
 
   public static getUser(): UserProfile {
     return (this.profile?.id === auth.currentUser?.uid ? this.profile : null) || {
@@ -63,7 +67,11 @@ export class UserService {
     };
     const profile = await loadOrCreateProfile(identity, defaults);
     if (auth.currentUser?.uid !== identity.uid) throw new Error('Phiên đã thay đổi.');
-    if (this.profile?.id !== identity.uid) this.writeError = false;
+    if (this.pendingOwner !== identity.uid) {
+      this.pendingAttempts.clear();
+      this.pendingOwner = identity.uid;
+      this.writeError = false;
+    }
     this.profile = profile;
     return this.checkDailyStreakForUser(profile);
   }
@@ -104,16 +112,33 @@ export class UserService {
         timeout = setTimeout(() => reject(new Error('Đồng bộ chưa hoàn tất. Kiểm tra mạng rồi thử lại.')), 8000);
       })]);
     } finally { if (timeout) clearTimeout(timeout); }
-    if (this.writeError) throw new Error('Tiến độ chưa được đồng bộ. Hãy đồng bộ lại ở Hồ sơ trước khi đăng xuất.');
+    if (this.writeError || this.pendingAttempts.size) throw new Error('Tiến độ chưa được đồng bộ. Hãy đồng bộ lại ở Hồ sơ trước khi đăng xuất.');
     await signOut(auth);
     this.profile = null;
+    this.pendingAttempts.clear();
+    this.pendingOwner = null;
   }
 
-  public static async saveUser(user: UserProfile): Promise<boolean> {
+  public static async saveUser(user: UserProfile, attempt?: LearningAttempt): Promise<boolean> {
     if (!this.isSessionActive() || user.id !== auth.currentUser?.uid) return false;
     this.profile = user;
+    if (attempt) {
+      this.pendingOwner = user.id;
+      this.pendingAttempts.set(attempt.id, attempt);
+    }
     const snapshot = JSON.parse(JSON.stringify(user)) as UserProfile;
-    const save = this.writes.then(() => persistProfile(snapshot));
+    const queuedIds = Array.from(this.pendingAttempts.keys());
+    const save = this.writes.then(async () => {
+      if (auth.currentUser?.uid !== snapshot.id || this.pendingOwner !== snapshot.id) {
+        throw new Error('Phiên đăng nhập đã thay đổi.');
+      }
+      const pending = queuedIds.map(id => this.pendingAttempts.get(id)).filter((item): item is LearningAttempt => !!item);
+      for (let i = 0; i < Math.max(1, pending.length); i += 10) {
+        const chunk = pending.slice(i, i + 10);
+        await persistProfile(snapshot, chunk);
+        for (const item of chunk) this.pendingAttempts.delete(item.id);
+      }
+    });
     this.writes = save.then(() => { this.writeError = false; }, () => {
       this.writeError = true;
       window.dispatchEvent(new CustomEvent('octareng-sync-error'));
@@ -256,6 +281,24 @@ export class UserService {
     return updated;
   }
 
+  private static makeAttempt(
+    user: UserProfile, kind: LearningAttempt['kind'], activityId: string, unitId: number | null,
+    title: string, section: string, score: number, details: AttemptDetails
+  ): LearningAttempt {
+    return {
+      schemaVersion: 1, id: crypto.randomUUID(), studentId: user.id, kind, activityId, unitId, title, section,
+      submittedAt: new Date().toISOString(), score: Math.min(100, Math.max(0, Math.round(score))),
+      durationSeconds: details.durationSeconds, answers: details.answers,
+      ...(details.writing ? { writing: details.writing } : {})
+    };
+  }
+
+  public static recordSpeakingAttempt(activityId: string, title: string, score: number, details: AttemptDetails): void {
+    if (!this.isSessionActive()) return;
+    const user = this.getUser();
+    this.saveUser(user, this.makeAttempt(user, 'speaking', activityId, null, title, 'SPEAKING', score, details));
+  }
+
   public static recordLessonCompletion(
     lessonId: string, 
     lessonTitle: string, 
@@ -264,7 +307,8 @@ export class UserService {
     score: number, 
     xpEarned: number, 
     coinsEarned: number,
-    lessonType?: LessonType
+    lessonType?: LessonType,
+    details?: AttemptDetails
   ): { user: UserProfile; leveledUp: boolean } {
     const user = this.getUser();
     
@@ -348,7 +392,7 @@ export class UserService {
       history: [newHistoryItem, ...(user.history || [])]
     };
     
-    this.saveUser(updatedUser);
+    this.saveUser(updatedUser, details ? this.makeAttempt(user, 'lesson', lessonId, unitId, lessonTitle, lessonType || 'LESSON', score, details) : undefined);
     return { user: updatedUser, leveledUp };
   }
 
@@ -379,7 +423,8 @@ export class UserService {
     sectionName: string,
     score: number, // 0 - 100
     xpEarned: number,
-    coinsEarned: number
+    coinsEarned: number,
+    details?: AttemptDetails
   ): { user: UserProfile; progress: UnitTopicProgress; leveledUp: boolean } {
     const user = this.getUser();
     const currentProgress = this.getUnitTopicProgress(unitId);
@@ -482,7 +527,7 @@ export class UserService {
       history: [historyItem, ...(user.history || [])]
     };
 
-    this.saveUser(updatedUser);
+    this.saveUser(updatedUser, details ? this.makeAttempt(user, 'unit-section', `unit_${unitId}_${sectionType}`, unitId, sectionName, sectionType.toUpperCase(), score, details) : undefined);
     return { user: updatedUser, progress: updatedUnitProgress, leveledUp };
   }
 }

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { UnitTopicComprehensive, UserProfile, UnitTopicProgress } from '../../types';
 import { UserService } from '../../services/UserService';
+import { elapsedSeconds, sectionAnswers, writingEvidence } from '../../services/LearningAttempt';
 import { AIService } from '../../services/AIService';
 import { sounds } from '../../utils/soundEffects';
 import { fireCoinsBurst, fireLuckyStarsBurst } from '../../utils/confetti';
@@ -97,6 +98,12 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
 
   // Guard to prevent multiple reward additions for the same attempt
   const submittedSectionAttemptsRef = useRef<Record<string, boolean>>({});
+  const sectionStarted = useRef<Record<string, number>>({});
+  const writingInFlight = useRef(false);
+  useEffect(() => {
+    if (currentTab !== 'overview' && !sectionStarted.current[currentTab]) sectionStarted.current[currentTab] = Date.now();
+  }, [currentTab]);
+  const sectionDuration = (section: string) => elapsedSeconds(sectionStarted.current[section] || Date.now());
 
   const triggerTenQuestionsCelebration = (sectionTitle: string) => {
     sounds.playCelebrationFanfare();
@@ -188,6 +195,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
   const handleRegenerateVocab = () => {
     sounds.playClick();
     submittedSectionAttemptsRef.current['vocabulary'] = false;
+    sectionStarted.current['vocabulary'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'vocabulary', user?.id);
     if (res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -208,6 +216,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
   const handleRegenerateGrammar = () => {
     sounds.playClick();
     submittedSectionAttemptsRef.current['grammar'] = false;
+    sectionStarted.current['grammar'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'grammar', user?.id);
     if (res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -227,6 +236,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
   const handleRegenerateReading = () => {
     sounds.playClick();
     submittedSectionAttemptsRef.current['reading'] = false;
+    sectionStarted.current['reading'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'reading', user?.id);
     if (res.readingPassage && res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -250,6 +260,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
     sounds.playClick();
     stopDialogueAudio();
     submittedSectionAttemptsRef.current['listening'] = false;
+    sectionStarted.current['listening'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'listening', user?.id);
     if (res.listeningDialogue && res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -272,6 +283,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
   const handleRegenerateSentence = () => {
     sounds.playClick();
     submittedSectionAttemptsRef.current['sentence'] = false;
+    sectionStarted.current['sentence'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'sentence', user?.id);
     if (res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -291,6 +303,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
   const restartMiniGame = () => {
     sounds.playClick();
     submittedSectionAttemptsRef.current['game'] = false;
+    sectionStarted.current['game'] = Date.now();
     const res = generateSectionQuestions(unit.id, 'game', user?.id);
     if (res.questions && res.questions.length > 0) {
       setActiveUnit(prev => ({
@@ -315,6 +328,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
     sounds.playClick();
     stopDialogueAudio();
     submittedSectionAttemptsRef.current = {};
+    sectionStarted.current = { [currentTab]: Date.now() };
     const raw = generateDynamicUnitData(unit, user?.id);
     setActiveUnit({
       ...raw,
@@ -405,7 +419,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Từ vựng (Vocabulary)',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('vocabulary'), answers: sectionAnswers(questions, vocabQuizAnswers) }
     );
 
     setUnitProgress(result.progress);
@@ -459,7 +474,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Ngữ pháp (Grammar)',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('grammar'), answers: sectionAnswers(questions, grammarQuizAnswers, grammarOrderWordsMap) }
     );
 
     setUnitProgress(result.progress);
@@ -502,7 +518,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Đọc hiểu (Reading Comprehension)',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('reading'), answers: sectionAnswers(questions, readingAnswers) }
     );
 
     setUnitProgress(result.progress);
@@ -605,7 +622,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Bài nghe hội thoại (Listening)',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('listening'), answers: sectionAnswers(questions, listeningAnswers) }
     );
 
     setUnitProgress(result.progress);
@@ -659,7 +677,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Hoàn thành câu (Sentence Completion)',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('sentence'), answers: sectionAnswers(questions, sentenceAnswers, sentenceOrderWordsMap) }
     );
 
     setUnitProgress(result.progress);
@@ -668,12 +687,15 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
 
   // Section 5: Submit Writing via AI Teacher
   const handleEvaluateWriting = async () => {
+    if (writingInFlight.current) return;
     const trimmedEssay = writingEssay.trim();
     if (!trimmedEssay) {
       alert('Vui lòng nhập bài viết tiếng Anh của em để AI Teacher chấm điểm và nhận xét nhé!');
       return;
     }
 
+    writingInFlight.current = true;
+    const durationSeconds = sectionDuration('writing');
     sounds.playClick();
     setIsEvaluatingWriting(true);
     setEvaluatingStep(0);
@@ -697,6 +719,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
         }
       );
 
+      if (UserService.getUser().id !== user.id) return;
       clearInterval(stepInterval);
       const computedScore = typeof evaluation.score === 'number' 
         ? Math.min(100, Math.max(0, Math.round(evaluation.score))) 
@@ -741,7 +764,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
         'Luyện viết (Writing)',
         computedScore,
         xpEarned,
-        coinsEarned
+        coinsEarned,
+        { durationSeconds, answers: [], writing: writingEvidence(activeUnit.writingSection.prompt, trimmedEssay, evaluation) }
       );
 
       setUnitProgress(result.progress);
@@ -752,6 +776,7 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
         writingFeedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }, 150);
     } catch (e) {
+      if (UserService.getUser().id !== user.id) return;
       clearInterval(stepInterval);
       sounds.playClick();
       // Direct heuristic assessment in case of unexpected network failure
@@ -759,7 +784,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       const target = activeUnit.writingSection.targetWords || 50;
       const fallbackScore = Math.min(90, Math.max(50, Math.round((words / target) * 40) + 45));
       setWritingScore(fallbackScore);
-      setWritingFeedback(`Bài viết của em đã thể hiện được ý tưởng chính về chủ đề "${activeUnit.writingSection.prompt}". Hãy chú ý kiểm tra lại chia động từ và cấu trúc câu để đạt điểm cao hơn nhé!`);
+      const fallbackFeedback = `Bài viết của em đã thể hiện được ý tưởng chính về chủ đề "${activeUnit.writingSection.prompt}". Hãy chú ý kiểm tra lại chia động từ và cấu trúc câu để đạt điểm cao hơn nhé!`;
+      setWritingFeedback(fallbackFeedback);
 
       const result = UserService.recordUnitTopicSectionCompletion(
         unit.id,
@@ -768,7 +794,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
         'Luyện viết (Writing)',
         fallbackScore,
         Math.round(fallbackScore * 0.4) + 5,
-        5
+        5,
+        { durationSeconds, answers: [], writing: writingEvidence(activeUnit.writingSection.prompt, trimmedEssay, { feedback: fallbackFeedback, isFallback: true }) }
       );
       setUnitProgress(result.progress);
       onUserUpdate(result.user);
@@ -777,6 +804,9 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
         writingFeedbackRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }, 150);
     } finally {
+      clearInterval(stepInterval);
+      writingInFlight.current = false;
+      sectionStarted.current.writing = Date.now();
       setIsEvaluatingWriting(false);
     }
   };
@@ -819,7 +849,8 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
       'Mini-game Trò chơi',
       score,
       xpEarned,
-      coinsEarned
+      coinsEarned,
+      { durationSeconds: sectionDuration('game'), answers: sectionAnswers(questions, answersToUse) }
     );
 
     setUnitProgress(result.progress);
@@ -2169,8 +2200,10 @@ export const UnitTopicRunnerScreen: React.FC<UnitTopicRunnerScreenProps> = ({
                   </span>
                 </div>
 
+                <p className="text-xs text-slate-500">Bài viết và kết quả nhận xét sẽ được lưu vào tài khoản học tập khi nộp. Không nhập thông tin cá nhân không cần thiết.</p>
                 <textarea
                   rows={5}
+                  maxLength={12000}
                   value={writingEssay}
                   onChange={(e) => setWritingEssay(e.target.value)}
                   placeholder="In my leisure time, I really enjoy..."
